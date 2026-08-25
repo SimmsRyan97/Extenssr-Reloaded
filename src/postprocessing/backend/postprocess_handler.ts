@@ -24,6 +24,8 @@ export class PostprocessHandler {
     dirtifier: Dirtifier
     broker: ChromeInjectedToContentBroker
     startTime = Date.now()
+    hasReceivedMaterial = false
+    materialLogCount = 0
 
     hasAnimations = false
 
@@ -57,6 +59,14 @@ export class PostprocessHandler {
             }
         })
         broker.createListener('updateMaterial', '', async (shaderInfo) => {
+            this.hasReceivedMaterial = true
+            if (this.materialLogCount < 6) {
+                this.materialLogCount += 1
+                console.info('[Extenssr] updateMaterial received.', {
+                    uniforms: shaderInfo.uniforms.map(u => u.name),
+                    rawLength: shaderInfo.rawString.length,
+                })
+            }
             const shader = new Shader(shaderInfo)
             if (!this.shaders.has(shader.hashString)) {
                 this.shaders.set(shader.hashString, new Material(webglContext, shader))
@@ -81,7 +91,22 @@ export class PostprocessHandler {
             requestAnimationFrame(() => this.onOfscreenCanvasDrawn())
         })
 
+        // Request current material immediately, then retry briefly in case the
+        // content-side listener is not yet registered during early page load.
         this.broker.sendExternalMessage('requestMaterial', null)
+        let attempts = 0
+        const maxAttempts = 20
+        const requestTimer = window.setInterval(() => {
+            if (this.hasReceivedMaterial || attempts >= maxAttempts) {
+                if (!this.hasReceivedMaterial) {
+                    console.warn('[Extenssr] No material received after retries; using default shader.')
+                }
+                window.clearInterval(requestTimer)
+                return
+            }
+            attempts += 1
+            this.broker.sendExternalMessage('requestMaterial', null)
+        }, 400)
     }
 
     #createBuffers(): void {

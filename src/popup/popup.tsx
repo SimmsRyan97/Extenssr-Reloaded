@@ -7,6 +7,7 @@ import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Button from '@mui/material/Button'
+import Link from '@mui/material/Link'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import ContentAndBackgroundMessageBroker from 'messaging/content_to_background_broker'
@@ -381,7 +382,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
 
       <IconButton
         disabled={seedLocked}
-        onClick={ () => { broker.sendExternalMessage('randomize', null)}}
+        onClick={ () => { broker.sendExternalMessage('randomize', undefined)}}
         sx={{
           border: '1px solid',
           borderColor: 'divider',
@@ -423,7 +424,7 @@ function SpecialEffectsTab({ storage, value, index, broker }: TabProps) {
       return
     }
     setChallengeSeedEnabled(true)
-    broker.sendExternalMessage('randomize', null)
+    broker.sendExternalMessage('randomize', undefined)
   }
 
   const stopSeedMode = (): void => {
@@ -517,8 +518,8 @@ function OtherTab({ storage, value, index }: TabProps) {
             color="primary"
             disabled={!debuggable}
             onClick={() => {
-              storage.getValueCb('logs', logs => {
-                storage.getValueCb('events', events => {
+              storage.getValueCb('logs', (logs: SettingsKeys['logs']) => {
+                storage.getValueCb('events', (events: SettingsKeys['events']) => {
                   const a = document.createElement('a')
                   const items = { logs: logs, events: events }
                   const file = new Blob([JSON.stringify(items)], { type: 'application/json' })
@@ -543,6 +544,20 @@ function OtherTab({ storage, value, index }: TabProps) {
           >
             Clear debugging data
           </Button>
+          <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
+            Report bugs via{' '}
+            <Link href="https://discord.gg/7sE9C7vcJW" target="_blank" rel="noreferrer">
+              Discord
+            </Link>
+            {' '}or{' '}
+            <Link href="https://github.com/SimmsRyan97/Extenssr-Reloaded/issues" target="_blank" rel="noreferrer">
+              GitHub issues
+            </Link>
+            .
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.62rem', lineHeight: 1.2 }}>
+            Thanks to all past contributors.
+          </Typography>
         </Box>
       </Box>
     </Box>

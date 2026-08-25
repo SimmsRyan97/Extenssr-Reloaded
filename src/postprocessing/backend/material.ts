@@ -1,4 +1,4 @@
-import { Shader } from 'postprocessing/frontend/shader_pass'
+import { Shader, ShaderError } from 'postprocessing/frontend/shader_pass'
 import { Uniform, UniformType } from 'postprocessing/frontend/uniform'
 
 export default class Material {
@@ -10,7 +10,14 @@ export default class Material {
     // TODO: add safety checks.
     constructor(webglContext: WebGLRenderingContext, fragment: Shader = Shader.defaultFragment()) {
         this.webglContext = webglContext
-        const program = Shader.createProgram(webglContext, fragment)
+        let program = Shader.createProgram(webglContext, fragment)
+        if (program instanceof ShaderError) {
+            console.error('[Extenssr] Failed to compile postprocess shader, falling back to passthrough.', program.message)
+            program = Shader.createProgram(webglContext, Shader.defaultFragment())
+            if (program instanceof ShaderError) {
+                throw new Error(`[Extenssr] Failed to compile fallback postprocess shader: ${program.message}`)
+            }
+        }
         const numUniforms = webglContext.getProgramParameter(program, webglContext.ACTIVE_UNIFORMS) as number
         for (let i = 0; i < numUniforms; ++i) {
             const info = webglContext.getActiveUniform(program, i)

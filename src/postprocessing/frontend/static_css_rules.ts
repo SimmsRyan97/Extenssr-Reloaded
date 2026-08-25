@@ -3,13 +3,10 @@ import { ChromeStorage } from 'storage/chrome_storage'
 
 export default function addCssRules(storage: ChromeStorage): void {
     addStaticCSSWhenPropertyTrue('hideCompass', storage, `
-    .compass {
-        display: none;
-    }
-    .game-layout__compass {
-        display: none;
-    }
     [data-qa="compass"] {
+        display: none;
+    }
+    .panorama-compass_compassContainer__VAYam {
         display: none;
     }
 `)

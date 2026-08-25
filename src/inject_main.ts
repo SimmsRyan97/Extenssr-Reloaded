@@ -7,19 +7,32 @@ import { ChromeInjectedToContentBroker } from 'messaging/content_to_injected_bro
 import GoogleNotifier from 'injected_scripts/maps_api_injecter'
 import mapsOverrider from 'injected_scripts/maps'
 
-const broker = new ChromeInjectedToContentBroker()
-const map_notifier = new MapNotifier()
-const streetview_notifier = new StreetviewNotifier()
-const google_notifier = new GoogleNotifier()
-google_notifier.addOverrider(mapsOverrider(map_notifier))
-google_notifier.addOverrider(streetviewOverrider(streetview_notifier))
-addMapListeners(broker, map_notifier)
-addStreetviewListeners(broker, streetview_notifier)
-google_notifier.startObserving()
+declare global {
+	interface Window {
+		__extenssrInjectMainBooted?: boolean
+	}
+}
 
-canvasInject(broker)
-websocketInject(broker)
-eventHijackInject(broker)
+if (window.__extenssrInjectMainBooted) {
+	console.info('[Extenssr] inject_main already booted; skipping duplicate init')
+} else {
+	window.__extenssrInjectMainBooted = true
+	console.log('[Extenssr] inject_main booting')
+
+	const broker = new ChromeInjectedToContentBroker()
+	const map_notifier = new MapNotifier()
+	const streetview_notifier = new StreetviewNotifier()
+	const google_notifier = new GoogleNotifier()
+	google_notifier.addOverrider(mapsOverrider(map_notifier))
+	google_notifier.addOverrider(streetviewOverrider(streetview_notifier))
+	addMapListeners(broker, map_notifier)
+	addStreetviewListeners(broker, streetview_notifier)
+	google_notifier.startObserving()
+
+	canvasInject(broker)
+	websocketInject(broker)
+	eventHijackInject(broker)
+}
 
 
 

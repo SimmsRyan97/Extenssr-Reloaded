@@ -1,3 +1,9 @@
+# Version 3.11.31
+
+- Hide both legacy and modern in-game compass variants when Hide Compass is enabled.
+- Restore shader-based gameplay effects (including Snow and other post-processing toggles) by avoiding false canvas interception skips during gameplay routes.
+- Add quick bug-report links (Discord and GitHub issues) under Debug actions, plus a small thank-you note for past contributors.
+
 # Version 3.11.30
 
 - Prevent AI overlay `getImageData` errors by skipping inference when the source canvas is zero-sized during page transitions.

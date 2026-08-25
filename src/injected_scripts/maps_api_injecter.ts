@@ -3,29 +3,61 @@ export type GoogleOverrider = (g: typeof google) => void
 
 export default class GoogleNotifier {
     overriders: GoogleOverrider[] = []
+    hasNotified = false
     addOverrider(overrider: GoogleOverrider): void {
         this.overriders.push(overrider)
     }
-    notifyAll(g: typeof google) {
+    notifyAll(g: typeof google | undefined): void {
+        if (!g || this.hasNotified) {
+            return
+        }
+        this.hasNotified = true
         this.overriders.forEach(override => override(g))
     }
     startObserving(): void {
-        new MutationObserver((mutations) => {
+        const tryNotify = (): boolean => {
+            const g = (window as Window & { google?: typeof google }).google
+            this.notifyAll(g)
+            return this.hasNotified
+        }
+
+        if (tryNotify()) {
+            return
+        }
+
+        const observer = new MutationObserver((mutations) => {
+            if (this.hasNotified) {
+                observer.disconnect()
+                return
+            }
             const googleScript = grabGoogleScript(mutations)
             if (googleScript) {
                 const oldOnload = googleScript.onload
                 googleScript.onload = (event) => {
-                    const g = window.google
-                    if (g) {
-                        // observer.disconnect()
-                    }
-                    this.notifyAll(g)
+                    tryNotify()
                     if (oldOnload) {
                         oldOnload.call(googleScript, event)
                     }
                 }
             }
-        }).observe(document.documentElement, { childList: true, subtree: true })
+            if (tryNotify()) {
+                observer.disconnect()
+            }
+        })
+
+        observer.observe(document.documentElement, { childList: true, subtree: true })
+
+        let attempts = 0
+        const pollForGoogle = () => {
+            if (this.hasNotified || attempts > 240) {
+                return
+            }
+            attempts += 1
+            if (!tryNotify()) {
+                requestAnimationFrame(pollForGoogle)
+            }
+        }
+        requestAnimationFrame(pollForGoogle)
     }
 }
 

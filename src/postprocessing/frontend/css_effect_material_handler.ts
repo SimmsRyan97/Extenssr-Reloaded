@@ -36,6 +36,7 @@ export default class CSSEffectMaterialHandler {
     }
     #updateMaterials() {
         const filters = []
+
         if (this.grayscale) {
             filters.push('grayscale()')
         }

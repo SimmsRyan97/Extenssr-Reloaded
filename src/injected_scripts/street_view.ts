@@ -5,6 +5,13 @@ import { TextModeHelper } from './text_mode_helper'
 import { ChromeInjectedToContentBroker } from 'messaging/content_to_injected_broker'
 import { MovementHelper } from './movement_helper'
 
+declare global {
+    interface Window {
+        __extenssrStreetViewContainer?: HTMLElement | null
+        __extenssrStreetViewSeenAt?: number
+    }
+}
+
 export interface StreetviewListener {
     onStreetviewUpdated(streetView: google.maps.StreetViewPanorama): void
 }
@@ -50,6 +57,15 @@ export function addStreetviewListeners(broker: ChromeInjectedToContentBroker, no
     notifier.addListener(new MovementHelper(broker))
     notifier.addListener(new OffscreenContentRefresher(broker))
 }
+
+function resolveStreetViewContainer(container: HTMLElement): HTMLElement {
+    const preferred = container.querySelector('[role="region"][aria-label="Street View"], .mapsImagerySceneScene__root.widget-scene, [data-qa="panorama"], [data-qa="panorama-canvas"]') as HTMLElement | null
+    if (preferred) {
+        return preferred
+    }
+    return container
+}
+
 export default function streetViewOverrider(notifier: StreetviewNotifier): GoogleOverrider {
     const oldUserAgent = window.navigator.userAgent
     // TODO: Maybe add a toggle to force this?
@@ -67,6 +83,14 @@ export default function streetViewOverrider(notifier: StreetviewNotifier): Googl
         g.maps.StreetViewPanorama = class StreetViewPanoramaHook extends google.maps.StreetViewPanorama {   
             constructor(container: HTMLElement, opts?: google.maps.StreetViewPanoramaOptions) {
                 super(container, opts)
+                const trackedContainer = resolveStreetViewContainer(container)
+                window.__extenssrStreetViewContainer = trackedContainer
+                window.__extenssrStreetViewSeenAt = Date.now()
+                trackedContainer.setAttribute('data-extenssr-streetview-root', '1')
+                console.info('[Extenssr] StreetView root tracked.', {
+                    className: trackedContainer.className,
+                    sourceClassName: container.className,
+                })
                 notifier.notify(this)
             }
         }

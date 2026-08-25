@@ -159,8 +159,9 @@ export class Shader {
         const shader = context.createShader(this.info.type === ShaderType.VERTEX ? context.VERTEX_SHADER : context.FRAGMENT_SHADER)
         context.shaderSource(shader, this.info.rawString)
         context.compileShader(shader)
-        const error = context.getShaderInfoLog(shader)
-        if (error.length > 0) {
+        const compiled = context.getShaderParameter(shader, context.COMPILE_STATUS) as boolean
+        if (!compiled) {
+            const error = context.getShaderInfoLog(shader) || 'Unknown shader compilation error'
             return new ShaderError(error)
         }
         return shader
@@ -187,8 +188,9 @@ export class Shader {
         context.attachShader(program, vertexShader)
         context.attachShader(program, fragmentShader)
         context.linkProgram(program)
-        const message = context.getProgramInfoLog(program)
-        if (message.length > 0) {
+        const linked = context.getProgramParameter(program, context.LINK_STATUS) as boolean
+        if (!linked) {
+            const message = context.getProgramInfoLog(program) || 'Unknown program link error'
             return new ShaderError(message)
         }
         return program
