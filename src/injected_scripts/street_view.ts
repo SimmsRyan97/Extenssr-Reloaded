@@ -66,6 +66,36 @@ function resolveStreetViewContainer(container: HTMLElement): HTMLElement {
     return container
 }
 
+function trackStreetViewContainer(container: HTMLElement): void {
+    let trackedContainer: HTMLElement | null = null
+    const update = () => {
+        const resolvedContainer = resolveStreetViewContainer(container)
+        if (trackedContainer === resolvedContainer) {
+            return
+        }
+        trackedContainer = resolvedContainer
+        window.__extenssrStreetViewContainer = resolvedContainer
+        window.__extenssrStreetViewSeenAt = Date.now()
+        resolvedContainer.setAttribute('data-extenssr-streetview-root', '1')
+        console.info('[Extenssr] StreetView root tracked.', {
+            className: resolvedContainer.className,
+            sourceClassName: container.className,
+        })
+    }
+
+    update()
+
+    let attempts = 0
+    const refreshAfterMount = () => {
+        attempts += 1
+        update()
+        if (attempts < 120 && trackedContainer === container) {
+            requestAnimationFrame(refreshAfterMount)
+        }
+    }
+    requestAnimationFrame(refreshAfterMount)
+}
+
 export default function streetViewOverrider(notifier: StreetviewNotifier): GoogleOverrider {
     const oldUserAgent = window.navigator.userAgent
     // TODO: Maybe add a toggle to force this?
@@ -83,14 +113,7 @@ export default function streetViewOverrider(notifier: StreetviewNotifier): Googl
         g.maps.StreetViewPanorama = class StreetViewPanoramaHook extends google.maps.StreetViewPanorama {   
             constructor(container: HTMLElement, opts?: google.maps.StreetViewPanoramaOptions) {
                 super(container, opts)
-                const trackedContainer = resolveStreetViewContainer(container)
-                window.__extenssrStreetViewContainer = trackedContainer
-                window.__extenssrStreetViewSeenAt = Date.now()
-                trackedContainer.setAttribute('data-extenssr-streetview-root', '1')
-                console.info('[Extenssr] StreetView root tracked.', {
-                    className: trackedContainer.className,
-                    sourceClassName: container.className,
-                })
+                trackStreetViewContainer(container)
                 notifier.notify(this)
             }
         }

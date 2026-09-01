@@ -17,6 +17,9 @@ export default class GoogleNotifier {
     startObserving(): void {
         const tryNotify = (): boolean => {
             const g = (window as Window & { google?: typeof google }).google
+            if (!g?.maps?.Map || !g.maps.StreetViewPanorama) {
+                return false
+            }
             this.notifyAll(g)
             return this.hasNotified
         }
@@ -47,17 +50,15 @@ export default class GoogleNotifier {
 
         observer.observe(document.documentElement, { childList: true, subtree: true })
 
-        let attempts = 0
         const pollForGoogle = () => {
-            if (this.hasNotified || attempts > 240) {
+            if (this.hasNotified) {
                 return
             }
-            attempts += 1
             if (!tryNotify()) {
-                requestAnimationFrame(pollForGoogle)
+                window.setTimeout(pollForGoogle, 250)
             }
         }
-        requestAnimationFrame(pollForGoogle)
+        pollForGoogle()
     }
 }
 

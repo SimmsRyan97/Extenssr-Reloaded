@@ -26,15 +26,19 @@ export class PostprocessHandler {
     startTime = Date.now()
     hasReceivedMaterial = false
     materialLogCount = 0
+    usesFramebufferSource = false
+    onMaterialChanged: ((active: boolean) => void) | null
 
     hasAnimations = false
 
-    constructor(canvas: HTMLCanvasElement, webglContext: WebGLRenderingContext, offscreenCanvas: HTMLCanvasElement, offscreenContext: OffscreenContext, dirtifier: Dirtifier, broker: ChromeInjectedToContentBroker) {
+    constructor(canvas: HTMLCanvasElement, webglContext: WebGLRenderingContext, offscreenCanvas: HTMLCanvasElement, offscreenContext: OffscreenContext, dirtifier: Dirtifier, broker: ChromeInjectedToContentBroker, usesFramebufferSource = false, onMaterialChanged: ((active: boolean) => void) | null = null) {
         this.canvas = canvas
         this.webglContext = webglContext
         this.offscreenCanvas = offscreenCanvas
         this.offscreenContext = offscreenContext
         this.dirtifier = dirtifier
+        this.usesFramebufferSource = usesFramebufferSource
+        this.onMaterialChanged = onMaterialChanged
         this.uniforms.set('du',  { name: 'du', type: UniformType.FLOAT, value: [1.0] })
         this.uniforms.set('dv', { name: 'dv', type: UniformType.FLOAT, value: [1.0] })
         this.uniforms.set('globalTime', { name: 'globalTime', type: UniformType.FLOAT, value: [0.0] })
@@ -88,7 +92,8 @@ export class PostprocessHandler {
                 }
             })
             this.currentMaterialHash = shader.hashString
-            requestAnimationFrame(() => this.onOfscreenCanvasDrawn())
+            this.onMaterialChanged?.(shaderInfo.rawString !== Shader.defaultFragmentInfo().rawString)
+            this.dirtifier.dirtify()
         })
 
         // Request current material immediately, then retry briefly in case the
@@ -126,7 +131,11 @@ export class PostprocessHandler {
     }
     #updateBakedInValues(): void {
         this.aiOverlay.recomputeMask()
-        this.texture.fromCanvas(this.offscreenCanvas)
+        if (this.usesFramebufferSource) {
+            this.texture.fromFramebuffer(this.canvas.width, this.canvas.height)
+        } else {
+            this.texture.fromCanvas(this.offscreenCanvas)
+        }
         this.texture.bindToActiveTexture(0)
         this.aiOverlay.maskTexture.bindToActiveTexture(1)
         // TODO: move this to resize event listener.
@@ -140,6 +149,7 @@ export class PostprocessHandler {
         this.#updateBakedInValues()
         const material = this.#currentMaterial()
         material.setUniforms(this.uniforms)
+        material.bindCoordinates(this.coords)
         this.hasAnimations = material.locations.has('globalTime') || material.locations.has('vx') || material.locations.has('vy')
         gl.viewport(0, 0, this.canvas.width, this.canvas.height)
         gl.drawArrays(gl.TRIANGLE_FAN, 0, 4)

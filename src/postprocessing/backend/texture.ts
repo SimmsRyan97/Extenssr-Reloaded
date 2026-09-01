@@ -15,6 +15,11 @@ export default class Texture {
         gl.bindTexture(gl.TEXTURE_2D, this.textureId)
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
     }
+    fromFramebuffer(width: number, height: number): void {
+        const gl = this.webglContext
+        gl.bindTexture(gl.TEXTURE_2D, this.textureId)
+        gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, width, height, 0)
+    }
     fromBuffer(width: number, height: number, buffer: Uint8Array): void {
         const gl = this.webglContext
         gl.bindTexture(gl.TEXTURE_2D, this.textureId)

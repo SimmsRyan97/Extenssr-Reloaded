@@ -34,6 +34,7 @@ export default class WebGLContextWrapper {
     oldDrawElements = null
     oldDrawArrays = null
     firstDrawProbeCount = 0
+    initializationStartedAt = performance.now()
     initialized = false
     initProbeScheduled = false
     sawLikelyStreetViewShader = false
@@ -233,6 +234,10 @@ export default class WebGLContextWrapper {
     }
 
     #getStreetViewContainer(): HTMLElement | null {
+        const nearestStreetViewContainer = this.canvas.closest(this.#streetViewContainerSelector()) as HTMLElement | null
+        if (nearestStreetViewContainer) {
+            return nearestStreetViewContainer
+        }
         const explicitRoot = window.__extenssrStreetViewContainer
         if (explicitRoot && explicitRoot.isConnected) {
             return explicitRoot
@@ -447,8 +452,9 @@ export default class WebGLContextWrapper {
             }
         }
 
-        // GeoGuessr can attach classes/containers after first draw; avoid a premature permanent fallback.
-        if (this.firstDrawProbeCount < 600) {
+        // Google Maps can issue hundreds of draw calls before React attaches the
+        // panorama host, so draw count is not a reliable initialization timeout.
+        if (performance.now() - this.initializationStartedAt < 15_000) {
             return
         }
 

@@ -4,6 +4,7 @@ import { Uniform, UniformType } from 'postprocessing/frontend/uniform'
 export default class Material {
     webglContext: WebGLRenderingContext
     program: WebGLProgram
+    coordinateLocation: number
 
     locations: Map<string, WebGLUniformLocation> = new Map()
 
@@ -29,10 +30,13 @@ export default class Material {
             this.locations.set(name, location)
         }
         this.program = program
-        // TODO: not sure how often this needs to run.
-        const coords = webglContext.getAttribLocation(program, 'coordinates')
-        webglContext.vertexAttribPointer(coords, 2, webglContext.FLOAT, false, 0, 0)
-        webglContext.enableVertexAttribArray(coords)
+        this.coordinateLocation = webglContext.getAttribLocation(program, 'coordinates')
+    }
+    bindCoordinates(coords: WebGLBuffer): void {
+        const gl = this.webglContext
+        gl.bindBuffer(gl.ARRAY_BUFFER, coords)
+        gl.vertexAttribPointer(this.coordinateLocation, 2, gl.FLOAT, false, 0, 0)
+        gl.enableVertexAttribArray(this.coordinateLocation)
     }
     setUniforms(uniforms: Map<string, Uniform>): void {
         const gl = this.webglContext

@@ -54,7 +54,8 @@ export default function genConfig(distDir: string, clientId: string, manifestVer
         },
         output: {
             path: distDir,
-            filename: '[name].bundle.js'
+            filename: '[name].bundle.js',
+            clean: true,
         },
         devtool: 'source-map',
         plugins: [
@@ -111,7 +112,10 @@ export default function genConfig(distDir: string, clientId: string, manifestVer
                     },
                     {
                         from: 'node_modules/onnxruntime-web/dist',
-                        filter: (pathString) => pathString.endsWith('.wasm'),
+                        filter: (pathString) => [
+                            'ort-wasm-simd.wasm',
+                            'ort-wasm.wasm',
+                        ].includes(path.basename(pathString)),
                         to: path.join(distDir, 'wasm')
                     },
                     {

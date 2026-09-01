@@ -1,3 +1,10 @@
+# Version 3.12.0
+
+- Rebuild GLSL panorama effects around an extension-owned WebGL overlay that samples GeoGuessr's mounted Street View canvas, replacing the fragile Google Maps context interception path.
+- Keep the overlay inactive until a GLSL effect is enabled so normal Street View rendering stays untouched.
+- Add concise descriptions beneath all feature toggles in the popup.
+- Reduce release size by shipping only the ONNX Runtime WASM files used by the AI car-hiding feature.
+
 # Version 3.11.31
 
 - Hide both legacy and modern in-game compass variants when Hide Compass is enabled.

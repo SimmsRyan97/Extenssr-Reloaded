@@ -36,7 +36,11 @@ broker.createListener('loadModel', '', async (baseUrl) => {
     if (state !== State.Waiting) {
         return
     }
-    env.wasm.wasmPaths = baseUrl + 'wasm/'
+    env.wasm.numThreads = 1
+    env.wasm.wasmPaths = {
+        'ort-wasm-simd.wasm': baseUrl + 'wasm/ort-wasm-simd.wasm',
+        'ort-wasm.wasm': baseUrl + 'wasm/ort-wasm.wasm',
+    }
     state = State.Waiting
     sessionSSD = await InferenceSession.create(baseUrl +'models/ssd_mobilenet_v1_12-int8.onnx', {executionProviders: ['wasm']})
     state = State.Idle

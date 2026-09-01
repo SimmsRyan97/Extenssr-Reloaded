@@ -9,7 +9,6 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Button from '@mui/material/Button'
 import Link from '@mui/material/Link'
 import IconButton from '@mui/material/IconButton'
-import Tooltip from '@mui/material/Tooltip'
 import ContentAndBackgroundMessageBroker from 'messaging/content_to_background_broker'
 import Switch from '@mui/material/Switch'
 import Slider from '@mui/material/Slider'
@@ -75,7 +74,7 @@ export type SettingToggleProp<Key extends keyof SettingsKeys> = {
 
 function GridToggleSetting<Key extends keyof SettingsKeys>({ storage, storageKey, label, tooltip, disabled = false }: SettingToggleProp<Key>) {
   const [val, setVal] = useSetting(storage, storageKey)
-  const content = <Box
+  return <Box
     sx={{
       border: '1px solid',
       borderColor: 'divider',
@@ -83,14 +82,17 @@ function GridToggleSetting<Key extends keyof SettingsKeys>({ storage, storageKey
       px: 1,
       py: 0.5,
       backgroundColor: 'background.paper',
-      minHeight: 52,
+      minHeight: 68,
       display: 'flex',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       justifyContent: 'space-between',
       gap: 1,
     }}
   >
-    <Typography variant="body2" sx={{ lineHeight: 1.2 }}>{label}</Typography>
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant="body2" sx={{ lineHeight: 1.2 }}>{label}</Typography>
+      {tooltip && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, mt: 0.25 }}>{tooltip}</Typography>}
+    </Box>
     <Switch
       color="primary"
       checked={val as boolean}
@@ -99,16 +101,14 @@ function GridToggleSetting<Key extends keyof SettingsKeys>({ storage, storageKey
       size="small"
     />
   </Box>
-  if (!tooltip) {
-    return content
-  }
-  return <Tooltip title={tooltip} arrow enterDelay={300}>{content}</Tooltip>
 }
 
 type TabProps = { storage: ChromeStorage, broker: ContentAndBackgroundMessageBroker, value: number, index: number }
 type BlinkMode = SettingsKeys['blinkMode']
 
 const effectTips: Record<string, string> = {
+  pixelate: 'Reduces the panorama to larger colour blocks.',
+  toon: 'Flattens colours into a cartoon-like palette.',
   grayscale: 'Desaturates the panorama.',
   invert: 'Inverts all street-view colours.',
   sepia: 'Applies a warm vintage tone.',
@@ -314,6 +314,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
           }
           sx={{ width: '100%', m: 0, justifyContent: 'space-between' }}
         />
+        <Typography variant="caption" color="text.secondary">{effectTips.pixelate}</Typography>
         {pixelate && <>
           <Typography variant="body2" sx={{ mb: 0.5 }}>Strength: {pixelateScaling.toFixed(1)}</Typography>
           <Slider
@@ -342,6 +343,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
           }
           sx={{ width: '100%', m: 0, justifyContent: 'space-between' }}
         />
+        <Typography variant="caption" color="text.secondary">{effectTips.toon}</Typography>
         {toon && <>
           <Typography variant="body2" sx={{ mb: 0.5 }}>Strength: {toonScale.toFixed(1)}</Typography>
           <Slider
@@ -395,6 +397,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
         <CasinoIcon />
         I am feeling lucky
       </IconButton>
+      <Typography variant="caption" color="text.secondary">Randomizes eligible challenge effects for the current round.</Typography>
     </Box>
   </TabPanel>
 }
@@ -493,14 +496,17 @@ function OtherTab({ storage, value, index }: TabProps) {
             px: 1,
             py: 0.5,
             backgroundColor: 'background.paper',
-            minHeight: 52,
+            minHeight: 68,
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             justifyContent: 'space-between',
             gap: 1,
           }}
         >
-          <Typography variant="body2" sx={{ lineHeight: 1.2 }}>Debugging</Typography>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" sx={{ lineHeight: 1.2 }}>Debugging</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, mt: 0.25 }}>Enables local logs and diagnostic downloads.</Typography>
+          </Box>
           <Switch
             color="primary"
             checked={debuggable}
