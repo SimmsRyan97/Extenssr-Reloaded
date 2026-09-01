@@ -83,23 +83,24 @@ function GridToggleSetting<Key extends keyof SettingsKeys>({ storage, storageKey
       py: 0.5,
       backgroundColor: 'background.paper',
       minHeight: 68,
-      display: 'flex',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: 1,
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr) auto',
+      gridTemplateRows: 'auto auto',
+      columnGap: 1,
+      rowGap: 0.25,
+      alignItems: 'center',
     }}
   >
-    <Box sx={{ minWidth: 0 }}>
-      <Typography variant="body2" sx={{ lineHeight: 1.2 }}>{label}</Typography>
-      {tooltip && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, mt: 0.25 }}>{tooltip}</Typography>}
-    </Box>
+    <Typography variant="body2" sx={{ gridColumn: 1, gridRow: 1, minWidth: 0, lineHeight: 1.2 }}>{label}</Typography>
     <Switch
       color="primary"
       checked={val as boolean}
       disabled={disabled}
       onChange={(evt) => setVal(evt.target.checked as SettingsKeys[Key])}
       size="small"
+      sx={{ gridColumn: 2, gridRow: 1, m: 0 }}
     />
+    {tooltip && <Typography variant="caption" color="text.secondary" sx={{ gridColumn: '1 / 3', gridRow: 2, width: '100%', lineHeight: 1.2 }}>{tooltip}</Typography>}
   </Box>
 }
 
@@ -160,6 +161,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
       <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
         <FormControlLabel
           label="Blink mode"
+          labelPlacement="start"
           control={
             <Switch
               color="primary"
@@ -257,6 +259,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
       <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
         <FormControlLabel
           label="Focus Area"
+          labelPlacement="start"
           control={
             <Switch
               color="primary"
@@ -302,6 +305,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
       <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
         <FormControlLabel
           label="Pixelate"
+          labelPlacement="start"
           control={
             <Switch
               color="primary"
@@ -331,6 +335,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
       <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
         <FormControlLabel
           label="Toon"
+          labelPlacement="start"
           control={
             <Switch
               color="primary"
@@ -397,7 +402,6 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
         <CasinoIcon />
         I am feeling lucky
       </IconButton>
-      <Typography variant="caption" color="text.secondary">Randomizes eligible challenge effects for the current round.</Typography>
     </Box>
   </TabPanel>
 }
