@@ -6,7 +6,8 @@ export default function addCssRules(storage: ChromeStorage): void {
     [data-qa="compass"] {
         display: none;
     }
-    .panorama-compass_compassContainer__VAYam {
+    [class*="panorama-compass_compassContainer__"],
+    [data-game-hud][class*="_compassContainer_"] {
         display: none;
     }
 `)

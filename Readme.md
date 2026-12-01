@@ -66,6 +66,12 @@ To build, simply run
     npm run firefox # Firefox build
 ```
 
+The AI model is stored with Git LFS. Run `git lfs pull` before building if
+`models/ssd_mobilenet_v1_12-int8.onnx` is still an LFS pointer. If the installed
+dependencies are incomplete (for example, TypeScript cannot find Node types),
+run `npm ci` to reinstall them from the lockfile. This replaces `node_modules`.
+On PowerShell, use `npm.cmd` if script execution blocks `npm`.
+
 During the development cycle, you can use a webpack watch command
 
 ```

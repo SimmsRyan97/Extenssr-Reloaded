@@ -10,6 +10,8 @@ export default class DirectCanvasPostprocessor {
     handler: PostprocessHandler = null
     scheduled = false
     active = false
+    hasSourceFrame = false
+    captureFailed = false
 
     constructor(sourceCanvas: HTMLCanvasElement, brokerOrContext: ChromeInjectedToContentBroker | WebGLRenderingContext, optionalBroker?: ChromeInjectedToContentBroker) {
         this.sourceCanvas = sourceCanvas
@@ -28,23 +30,32 @@ export default class DirectCanvasPostprocessor {
         if (!parent) {
             throw new Error('[Extenssr] Cannot attach postprocess overlay without a canvas parent.')
         }
-        parent.appendChild(this.overlayCanvas)
         this.context = this.overlayCanvas.getContext('webgl') as WebGLRenderingContext
         if (!this.context) {
             throw new Error('[Extenssr] Cannot create WebGL context for postprocess overlay.')
         }
-
         const dirtifier: Dirtifier = {
             dirtify: () => this.#scheduleRender()
         }
         const sharedContext = Object.assign(this.context, { hideCar: false, isMainProgram: false, noCarLocation: null }) as OffscreenContext
         this.handler = new PostprocessHandler(this.overlayCanvas, this.context, this.sourceCanvas, sharedContext, dirtifier, this.broker, false, (active) => {
+            const wasActive = this.active
             this.active = active
-            this.overlayCanvas.style.display = active ? 'block' : 'none'
-            if (active) {
+            if (!active) {
+                this.overlayCanvas.style.display = 'none'
+            } else if (!wasActive) {
+                this.captureFailed = false
+                if (this.hasSourceFrame) {
+                    this.overlayCanvas.style.display = 'block'
+                    this.#scheduleRender()
+                } else {
+                    this.broker.sendInternalMessage('refreshOffscreenContent', null)
+                }
+            } else {
                 this.#scheduleRender()
             }
         })
+        parent.appendChild(this.overlayCanvas)
         this.#syncSize()
         console.info('[Extenssr] GLSL overlay attached to Street View canvas.', {
             canvasClass: this.sourceCanvas.className,
@@ -52,8 +63,29 @@ export default class DirectCanvasPostprocessor {
         })
     }
 
+    captureFrame(): void {
+        if (this.captureFailed || !this.sourceCanvas.isConnected || this.sourceCanvas.width <= 0 || this.sourceCanvas.height <= 0) {
+            return
+        }
+        try {
+            this.#syncSize()
+            this.handler.captureSource()
+            this.hasSourceFrame = true
+            if (this.active) {
+                this.overlayCanvas.style.display = 'block'
+                this.#scheduleRender()
+            }
+        } catch (error) {
+            console.error('[Extenssr] Failed to capture Street View for GLSL overlay.', error)
+            this.active = false
+            this.captureFailed = true
+            this.hasSourceFrame = false
+            this.overlayCanvas.style.display = 'none'
+        }
+    }
+
     #scheduleRender(): void {
-        if (!this.handler || !this.active || this.scheduled || !this.sourceCanvas.isConnected) {
+        if (!this.handler || !this.active || !this.hasSourceFrame || this.scheduled || !this.sourceCanvas.isConnected) {
             return
         }
         this.scheduled = true
@@ -63,8 +95,7 @@ export default class DirectCanvasPostprocessor {
                 return
             }
             try {
-                this.#syncSize()
-                this.handler.onOfscreenCanvasDrawn()
+                this.handler.render()
             } catch (error) {
                 console.error('[Extenssr] Failed to render GLSL overlay.', error)
                 this.active = false
@@ -83,7 +114,11 @@ export default class DirectCanvasPostprocessor {
             this.overlayCanvas.width = this.sourceCanvas.width
             this.overlayCanvas.height = this.sourceCanvas.height
         }
-        this.overlayCanvas.style.width = `${width}px`
-        this.overlayCanvas.style.height = `${height}px`
+        if (this.overlayCanvas.style.width !== `${width}px`) {
+            this.overlayCanvas.style.width = `${width}px`
+        }
+        if (this.overlayCanvas.style.height !== `${height}px`) {
+            this.overlayCanvas.style.height = `${height}px`
+        }
     }
 }

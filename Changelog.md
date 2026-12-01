@@ -1,3 +1,9 @@
+# Version 3.12.1
+
+- Restore GLSL panorama effects by capturing Street View frames before the WebGL drawing buffer is cleared.
+- Fix Hide Compass for GeoGuessr's current modern compass.
+- Document how to restore missing build dependencies and the Git LFS model.
+
 # Version 3.12.0
 
 - Rebuild GLSL panorama effects around an extension-owned WebGL overlay that samples GeoGuessr's mounted Street View canvas, replacing the fragile Google Maps context interception path.

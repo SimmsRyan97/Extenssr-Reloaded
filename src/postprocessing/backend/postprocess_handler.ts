@@ -129,13 +129,15 @@ export class PostprocessHandler {
         }
         return this.shaders.get(this.currentMaterialHash)
     }
-    #updateBakedInValues(): void {
+    captureSource(): void {
         this.aiOverlay.recomputeMask()
         if (this.usesFramebufferSource) {
             this.texture.fromFramebuffer(this.canvas.width, this.canvas.height)
         } else {
             this.texture.fromCanvas(this.offscreenCanvas)
         }
+    }
+    #updateBakedInValues(): void {
         this.texture.bindToActiveTexture(0)
         this.aiOverlay.maskTexture.bindToActiveTexture(1)
         // TODO: move this to resize event listener.
@@ -145,6 +147,10 @@ export class PostprocessHandler {
 
     }
     onOfscreenCanvasDrawn(): void {
+        this.captureSource()
+        this.render()
+    }
+    render(): void {
         const gl = this.webglContext
         this.#updateBakedInValues()
         const material = this.#currentMaterial()
