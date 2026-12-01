@@ -3,6 +3,7 @@
 - Restore GLSL panorama effects by capturing Street View frames before the WebGL drawing buffer is cleared.
 - Fix Hide Compass for GeoGuessr's current modern compass.
 - Document how to restore missing build dependencies and the Git LFS model.
+- Fix AI car masking on stationary panoramas and report model loading or inference failures.
 
 # Version 3.12.0
 

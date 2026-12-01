@@ -28,6 +28,8 @@ export class PostprocessHandler {
     materialLogCount = 0
     usesFramebufferSource = false
     onMaterialChanged: ((active: boolean) => void) | null
+    sourceFrameVersion = 0
+    lastAiFrameVersion = -1
 
     hasAnimations = false
 
@@ -48,7 +50,7 @@ export class PostprocessHandler {
         this.uniforms.set('vy', {name: 'vy', type: UniformType.FLOAT, value: [0.0]})
         this.#createBuffers()
         this.texture = new Texture(webglContext)
-        this.aiOverlay = new AiOverlay(offscreenCanvas, webglContext, dirtifier, broker)
+        this.aiOverlay = new AiOverlay(canvas, webglContext, dirtifier, broker)
         this.broker = broker
         this.defaultMaterial = new Material(webglContext)
         broker.createListener('changePov', '', ([vx, vy]) => {
@@ -76,12 +78,15 @@ export class PostprocessHandler {
                 this.shaders.set(shader.hashString, new Material(webglContext, shader))
             }
             const material = this.shaders.get(shader.hashString)
-            if (material.locations.has('mask')) {
-                this.aiOverlay.initModel().then(() => {
-                this.aiOverlay.enabled = true
+            const wasAiEnabled = this.aiOverlay.enabled
+            this.aiOverlay.enabled = material.locations.has('mask')
+            if (this.aiOverlay.enabled) {
+                if (!wasAiEnabled) {
+                    this.lastAiFrameVersion = -1
+                }
+                this.aiOverlay.initModel().catch(error => {
+                    console.error('[Extenssr] Failed to load the AI model.', error)
                 })
-            } else {
-                this.aiOverlay.enabled = false
             }
             shader.info.uniforms.forEach(uniform => {
                 // Hack :'(
@@ -130,12 +135,12 @@ export class PostprocessHandler {
         return this.shaders.get(this.currentMaterialHash)
     }
     captureSource(): void {
-        this.aiOverlay.recomputeMask()
         if (this.usesFramebufferSource) {
             this.texture.fromFramebuffer(this.canvas.width, this.canvas.height)
         } else {
             this.texture.fromCanvas(this.offscreenCanvas)
         }
+        this.sourceFrameVersion += 1
     }
     #updateBakedInValues(): void {
         this.texture.bindToActiveTexture(0)
@@ -153,11 +158,22 @@ export class PostprocessHandler {
     render(): void {
         const gl = this.webglContext
         this.#updateBakedInValues()
+        gl.viewport(0, 0, this.canvas.width, this.canvas.height)
+        if (this.lastAiFrameVersion !== this.sourceFrameVersion && this.aiOverlay.canRecomputeMask()) {
+            this.lastAiFrameVersion = this.sourceFrameVersion
+            // Read the cached panorama before the filtered frame replaces it.
+            this.defaultMaterial.setUniforms(this.uniforms)
+            this.defaultMaterial.bindCoordinates(this.coords)
+            gl.drawArrays(gl.TRIANGLE_FAN, 0, 4)
+            this.aiOverlay.recomputeMask().catch(error => {
+                this.aiOverlay.enabled = false
+                console.error('[Extenssr] Failed to infer the AI mask.', error)
+            })
+        }
         const material = this.#currentMaterial()
         material.setUniforms(this.uniforms)
         material.bindCoordinates(this.coords)
         this.hasAnimations = material.locations.has('globalTime') || material.locations.has('vx') || material.locations.has('vy')
-        gl.viewport(0, 0, this.canvas.width, this.canvas.height)
         gl.drawArrays(gl.TRIANGLE_FAN, 0, 4)
     }
 }

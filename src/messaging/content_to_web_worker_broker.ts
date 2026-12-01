@@ -4,26 +4,31 @@ enum MessageDirection {
     Request, Response
 }
 
+type WorkerEvent<TMessage extends IMessages> =
+    | { id: number, direction: MessageDirection.Request, key: keyof TMessage, data: RequestData<TMessage[keyof TMessage]> }
+    | { id: number, direction: MessageDirection.Response, key: keyof TMessage, data?: unknown, error?: string }
+
 
 export class ContentToWebWorkerBroker<TMessage extends IMessages> extends MessageBroker<TMessage> {
     worker: Worker
     nextId = 0
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    awaitingPromises: Map<number, (_: any) => void> = new Map()
+    awaitingPromises: Map<number, { resolve: (value: unknown) => void, reject: (error: Error) => void }> = new Map()
+    workerFailure: Error | null = null
     constructor(worker: Worker) {
         super()
         this.worker = worker
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        this.worker.addEventListener('message', async (evt: MessageEvent<{id: number, direction: MessageDirection, key: keyof TMessage, data: any}>) => {
-            const {direction} = evt.data
-            switch (direction) {
+        this.worker.addEventListener('message', async (evt: MessageEvent<WorkerEvent<TMessage>>) => {
+            switch (evt.data.direction) {
                 case MessageDirection.Response: {
                     const {id} = evt.data
-                    if (this.awaitingPromises.has(id)) {
-                        const {data} = evt.data
-                        const listener = await this.awaitingPromises.get(id)
+                    const listener = this.awaitingPromises.get(id)
+                    if (listener) {
                         this.awaitingPromises.delete(id)
-                        listener(data)
+                        if (evt.data.error) {
+                            listener.reject(new Error(evt.data.error))
+                        } else {
+                            listener.resolve(evt.data.data)
+                        }
                     }
                     break
                 }
@@ -38,16 +43,37 @@ export class ContentToWebWorkerBroker<TMessage extends IMessages> extends Messag
                 }
             }
         })
+        this.worker.addEventListener('error', (event) => {
+            this.#failPending(new Error(event.message || 'AI worker failed to start or crashed.'))
+        })
+        this.worker.addEventListener('messageerror', () => {
+            this.#failPending(new Error('AI worker returned an unreadable message.'))
+        })
+    }
+
+    #failPending(error: Error): void {
+        this.workerFailure = error
+        this.awaitingPromises.forEach(listener => listener.reject(error))
+        this.awaitingPromises.clear()
     }
 
     sendExternalMessage<TKey extends keyof TMessage>(key: TKey, msg: RequestData<TMessage[TKey]>): Promise<ResponseData<TMessage[TKey]>> {
+        if (this.workerFailure) {
+            return Promise.reject(this.workerFailure)
+        }
         const id = this.nextId
         this.nextId += 1
-        return new Promise<ResponseData<TMessage[TKey]>>((resolve) => {
-            this.awaitingPromises.set(id, (returnData) => {
-                resolve(returnData as ResponseData<TMessage[TKey]>)
+        return new Promise<ResponseData<TMessage[TKey]>>((resolve, reject) => {
+            this.awaitingPromises.set(id, {
+                resolve: (returnData) => resolve(returnData as ResponseData<TMessage[TKey]>),
+                reject,
             })
-            this.worker.postMessage({key, data: msg, id, direction: MessageDirection.Request})
+            try {
+                this.worker.postMessage({key, data: msg, id, direction: MessageDirection.Request})
+            } catch (error) {
+                this.awaitingPromises.delete(id)
+                reject(error)
+            }
         })
     }
 }
@@ -64,8 +90,13 @@ export class WebWorkerToContentBroker<TMessage extends IMessages> extends Messag
             switch (direction) {
                 case MessageDirection.Request: {
                     if (this.hasListeners(key as string)) {
-                        const response = await this.notifyListeners(key, data)
-                        self.postMessage({key, id, direction: MessageDirection.Response, data: response})
+                        try {
+                            const response = await this.notifyListeners(key, data)
+                            self.postMessage({key, id, direction: MessageDirection.Response, data: response})
+                        } catch (error) {
+                            const message = error instanceof Error ? error.message : String(error)
+                            self.postMessage({key, id, direction: MessageDirection.Response, error: message})
+                        }
                     }
                     break
                 }

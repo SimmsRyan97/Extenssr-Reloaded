@@ -33,6 +33,8 @@ export default class AiOverlay {
     loaded = false
     loading = false
     enabled = false
+    loadingPromise: Promise<void> | null = null
+    loadingSpinner: HTMLElement | null = null
 
     inferring = false
     worker: Worker = null
@@ -48,27 +50,27 @@ export default class AiOverlay {
         this.maskTexture = new Texture(gl)
         this.backupTexture = new Texture(gl)
         this.downscaleCanvas = document.createElement('canvas')
-        this.downscaleContext = this.downscaleCanvas.getContext('2d', { willReadFrequently: true } as any) as CanvasRenderingContext2D
+        this.downscaleContext = this.downscaleCanvas.getContext('2d', { willReadFrequently: true })
         this.maskCanvas = document.createElement('canvas')
         this.maskContext = this.maskCanvas.getContext('2d')
 
         this.backupTexture.fromBuffer(1, 1, new Uint8Array([255, 255, 255, 255]))
     }
 
+    canRecomputeMask(): boolean {
+        return !this.inferring && this.loaded && this.enabled && this.inputCanvas.width > 0 && this.inputCanvas.height > 0
+    }
+
     async recomputeMask(): Promise<void> {
-        if (this.inferring || !this.loaded || !this.enabled) {
+        if (!this.canRecomputeMask()) {
             return
         }
-
-        if (this.inputCanvas.width <= 0 || this.inputCanvas.height <= 0) {
-            return
-        }
-
         this.inferring = true
-
-        await this.#addRectsToMask()
-
-        this.inferring = false
+        try {
+            await this.#addRectsToMask()
+        } finally {
+            this.inferring = false
+        }
         this.dirtifier.dirtify()
     }
 
@@ -126,33 +128,60 @@ export default class AiOverlay {
         loadingSpinner.textContent = 'Loading AI model'
         loadingSpinner.appendChild(document.createElement('span'))
         document.body.appendChild(loadingSpinner)
+        this.loadingSpinner = loadingSpinner
     }
 
     stopLoadingScreen() {
-        document.getElementById('loading-model')?.remove()
+        this.loadingSpinner?.remove()
+        this.loadingSpinner = null
         this.loading = false
-        this.loaded = true
     }
 
     async initWorker(): Promise<void> {
         const urlInsideExt = `${this.extBaseUrl}ai_worker.bundle.js`
-        const workerScript = await (await fetch(urlInsideExt)).blob()
+        const response = await fetch(urlInsideExt)
+        if (!response.ok) {
+            throw new Error(`Failed to fetch the AI worker: HTTP ${response.status}`)
+        }
+        const workerScript = await response.blob()
         const url = URL.createObjectURL(workerScript)
-        this.worker = new Worker(url)
-        URL.revokeObjectURL(url)
+        try {
+            this.worker = new Worker(url)
+        } finally {
+            URL.revokeObjectURL(url)
+        }
         this.workerBroker = new ContentToWebWorkerBroker<AiWorkerMessage>(this.worker)      
         await this.workerBroker.sendExternalMessage('loadModel', this.extBaseUrl)
     }
 
-    async initModel(): Promise<void> {
-        if (this.loaded || this.loading || this.worker) {
-            return
+    initModel(): Promise<void> {
+        if (this.loaded) {
+            return Promise.resolve()
         }
-        if (!this.extBaseUrl) {
-            this.extBaseUrl = await this.broker.sendExternalMessage('requestExtBaseUrl', null)
+        if (this.loadingPromise) {
+            return this.loadingPromise
         }
+        this.loadingPromise = this.#loadModel().finally(() => {
+            this.loadingPromise = null
+        })
+        return this.loadingPromise
+    }
+
+    async #loadModel(): Promise<void> {
         this.setupLoadingScreen()
-        await this.initWorker()
-        this.stopLoadingScreen()
+        try {
+            if (!this.extBaseUrl) {
+                this.extBaseUrl = await this.broker.sendExternalMessage('requestExtBaseUrl', null)
+            }
+            await this.initWorker()
+            this.loaded = true
+        } catch (error) {
+            this.worker?.terminate()
+            this.worker = null
+            this.workerBroker = null
+            throw error
+        } finally {
+            this.stopLoadingScreen()
+        }
     }
 }
