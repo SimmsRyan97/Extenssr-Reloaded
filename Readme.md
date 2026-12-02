@@ -29,6 +29,7 @@ Original extension created by **[Andrei Onea](https://gitlab.com/nonreviad)**. E
     - Fixed time
     - Decrease each round (step + minimum)
     - Random time per round (max up to 8s)
+    - Optional delay before the panorama is revealed (the game timer continues)
   - Focus area
   - Hide compass
 - Special effects
@@ -41,6 +42,8 @@ Original extension created by **[Andrei Onea](https://gitlab.com/nonreviad)**. E
   - This feature is **not** vetted for [Geotips world record attempts](https://geotips.net/world-records)
 - Saving locations and routes found during regular rounds
 - Co-op functionality
+
+Slider values can also be typed directly and applied by clicking away or pressing Enter.
 
 # Reporting bugs
 

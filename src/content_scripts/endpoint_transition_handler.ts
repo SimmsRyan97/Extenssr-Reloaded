@@ -20,6 +20,7 @@ import RandomizerPlugin from './plugins/global/randomizer_plugin'
 import BlinkModePlugin from './plugins/global/blink_mode_plugin'
 import FocusRingPlugin from './plugins/global/focus_ring_plugin'
 import { IPartyApi } from 'api/party'
+import { observePagePath } from './observe_page_path'
 
 export interface GlobalPlugin {
   init?(): void
@@ -111,30 +112,14 @@ export default class EndpointTransitionHandler {
     // Made non-private for testing purposes.
     async setupAsync(): Promise<void> {        
         await whenDomReady()
-        const pathChange = () => this.onPathChange(window.location.pathname)
-        const observer = new MutationObserver((mutations: MutationRecord[]) => {
-            for (const mutation of mutations) {
-                for (const addition of mutation.addedNodes) {
-                    if (addition.nodeType !== Node.ELEMENT_NODE) {
-                        continue
-                    }
-                    const element = addition as HTMLElement
-                    if (element && element.getAttribute('property') === 'og:url') {
-                        pathChange()
-                        return
-                    }
-                }
-            }
-        })
-        observer.observe(document.head, {
-            childList: true,
-            subtree: true,
-        })
-        pathChange()
+        observePagePath(path => this.onPathChange(path))
     }
 
     onPathChange(path: string): void {
         this.logger.log(`Change in path to ${path}`)
+        for (const plugin of this.#globalPlugins) {
+            plugin.onPathChange?.call(plugin, path)
+        }
         if (this.#currEndpointScript) {
             if (!this.#currEndpointScript.matches(path)) {
                 this.#currEndpointScript.deinit(this.#container)
@@ -142,9 +127,6 @@ export default class EndpointTransitionHandler {
                 this.#currEndpointScript.onNewPath(path)
                 return
             }
-        }
-        for (const plugin of this.#globalPlugins) {
-            plugin.onPathChange?.call(plugin, path)
         }
         for (const script of this.#endpointScripts) {
             if (script.matches(path)) {

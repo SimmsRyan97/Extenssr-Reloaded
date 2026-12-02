@@ -1,3 +1,9 @@
+# Version 3.12.2
+
+- Fix Focus Area and Blink mode activation after navigating into a game without refreshing.
+- Fix Blink round detection and reveal delay for the current GeoGuessr round UI.
+- Allow direct numeric entry for slider settings, applied when leaving the field.
+
 # Version 3.12.1
 
 - Restore GLSL panorama effects by capturing Street View frames before the WebGL drawing buffer is cleared.

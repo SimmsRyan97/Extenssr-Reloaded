@@ -11,12 +11,12 @@ import Link from '@mui/material/Link'
 import IconButton from '@mui/material/IconButton'
 import ContentAndBackgroundMessageBroker from 'messaging/content_to_background_broker'
 import Switch from '@mui/material/Switch'
-import Slider from '@mui/material/Slider'
 import TextField from '@mui/material/TextField'
 import MenuItem from '@mui/material/MenuItem'
 import { SettingsKeys } from 'storage/storage'
 import { ChromeStorage } from 'storage/chrome_storage'
 import CasinoIcon from '@mui/icons-material/Casino'
+import NumberSlider from './number_slider'
 
 type TabPanelProps = {
   children: React.ReactNode,
@@ -184,75 +184,52 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
           </Box>
 
           {selectedBlinkMode === 'fixed' && <>
-            <Typography variant="body2" sx={{ mb: 0.5 }}>Visible time: {blinkTimeSeconds.toFixed(1)}s</Typography>
-            <Slider
-              value={blinkTimeSeconds}
+            <NumberSlider
+              label="Visible time" value={blinkTimeSeconds} suffix="s"
               disabled={seedLocked}
-              min={0.1}
-              max={10.0}
-              step={0.1}
-              valueLabelDisplay="auto"
-              onChange={(_, newValue) => setBlinkTimeSeconds(newValue as number)}
+              min={0.1} max={10.0} step={0.1}
+              onChange={setBlinkTimeSeconds}
             />
           </>}
 
           {selectedBlinkMode === 'decrease' && <>
-            <Typography variant="body2" sx={{ mb: 0.5 }}>Start time: {blinkTimeSeconds.toFixed(1)}s</Typography>
-            <Slider
-              value={blinkTimeSeconds}
+            <NumberSlider
+              label="Start time" value={blinkTimeSeconds} suffix="s"
               disabled={seedLocked}
-              min={0.1}
-              max={10.0}
-              step={0.1}
-              valueLabelDisplay="auto"
-              onChange={(_, newValue) => setBlinkTimeSeconds(newValue as number)}
+              min={0.1} max={10.0} step={0.1}
+              onChange={setBlinkTimeSeconds}
             />
-            <Typography variant="body2" sx={{ mt: 1, mb: 0.5 }}>Decrease step per round: {blinkDecreaseStepSeconds.toFixed(1)}s</Typography>
-            <Slider
-              value={blinkDecreaseStepSeconds}
+            <NumberSlider
+              label="Decrease step per round" value={blinkDecreaseStepSeconds} suffix="s"
               disabled={seedLocked}
-              min={0.1}
-              max={5.0}
-              step={0.1}
-              valueLabelDisplay="auto"
-              onChange={(_, newValue) => setBlinkDecreaseStepSeconds(newValue as number)}
+              min={0.1} max={5.0} step={0.1}
+              onChange={setBlinkDecreaseStepSeconds}
             />
-            <Typography variant="body2" sx={{ mt: 1, mb: 0.5 }}>Minimum time: {blinkMinTimeSeconds.toFixed(1)}s</Typography>
-            <Slider
-              value={blinkMinTimeSeconds}
+            <NumberSlider
+              label="Minimum time" value={blinkMinTimeSeconds} suffix="s"
               disabled={seedLocked}
-              min={0.1}
-              max={Math.max(0.1, blinkTimeSeconds)}
-              step={0.1}
-              valueLabelDisplay="auto"
-              onChange={(_, newValue) => setBlinkMinTimeSeconds(newValue as number)}
+              min={0.1} max={Math.max(0.1, blinkTimeSeconds)} step={0.1}
+              onChange={setBlinkMinTimeSeconds}
             />
           </>}
 
           {selectedBlinkMode === 'random' && <>
-            <Typography variant="body2" sx={{ mb: 0.5 }}>Random max time: {blinkRandomMaxSeconds.toFixed(1)}s</Typography>
-            <Slider
-              value={blinkRandomMaxSeconds}
+            <NumberSlider
+              label="Random max time" value={blinkRandomMaxSeconds} suffix="s"
               disabled={seedLocked}
-              min={0.1}
-              max={8.0}
-              step={0.1}
-              valueLabelDisplay="auto"
-              onChange={(_, newValue) => setBlinkRandomMaxSeconds(newValue as number)}
+              min={0.1} max={8.0} step={0.1}
+              onChange={setBlinkRandomMaxSeconds}
             />
             <Typography variant="caption" color="text.secondary">Each round picks a random visible time from 0.1s to the selected max.</Typography>
           </>}
 
-          <Typography variant="body2" sx={{ mt: 1, mb: 0.5 }}>Round delay: {blinkRoundDelaySeconds.toFixed(1)}s</Typography>
-          <Slider
-            value={blinkRoundDelaySeconds}
+          <NumberSlider
+            label="Round delay" value={blinkRoundDelaySeconds} suffix="s"
             disabled={seedLocked}
-            min={0.0}
-            max={5.0}
-            step={0.1}
-            valueLabelDisplay="auto"
-            onChange={(_, newValue) => setBlinkRoundDelaySeconds(newValue as number)}
+            min={0.0} max={5.0} step={0.1}
+            onChange={setBlinkRoundDelaySeconds}
           />
+          <Typography variant="caption" color="text.secondary">Hide the panorama before the reveal; the game timer continues.</Typography>
         </Box>}
       </Box>
 
@@ -273,15 +250,11 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
         <Typography variant="caption" color="text.secondary">{effectTips.focusRing}</Typography>
 
         {focusRingEnabled && <>
-          <Typography variant="body2" sx={{ mt: 1, mb: 0.5 }}>Size: {focusRingSize}%</Typography>
-          <Slider
-            value={focusRingSize}
+          <NumberSlider
+            label="Size" value={focusRingSize} suffix="%" decimals={0}
             disabled={seedLocked}
-            min={10}
-            max={100}
-            step={1}
-            valueLabelDisplay="auto"
-            onChange={(_, newValue) => setFocusRingSize(newValue as number)}
+            min={10} max={100} step={1}
+            onChange={setFocusRingSize}
           />
 
           <TextField
@@ -320,14 +293,11 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
         />
         <Typography variant="caption" color="text.secondary">{effectTips.pixelate}</Typography>
         {pixelate && <>
-          <Typography variant="body2" sx={{ mb: 0.5 }}>Strength: {pixelateScaling.toFixed(1)}</Typography>
-          <Slider
-            value={pixelateScaling}
+          <NumberSlider
+            label="Pixelate strength" value={pixelateScaling}
             disabled={seedLocked}
-            min={4.0}
-            max={300.0}
-            valueLabelDisplay="auto"
-            onChange={(_, newValue) => setPixelateScaling(newValue as number)}
+            min={4.0} max={300.0}
+            onChange={setPixelateScaling}
           />
         </>}
       </Box>
@@ -350,15 +320,11 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
         />
         <Typography variant="caption" color="text.secondary">{effectTips.toon}</Typography>
         {toon && <>
-          <Typography variant="body2" sx={{ mb: 0.5 }}>Strength: {toonScale.toFixed(1)}</Typography>
-          <Slider
-            value={toonScale}
+          <NumberSlider
+            label="Toon strength" value={toonScale}
             disabled={seedLocked}
-            min={2.0}
-            max={20.0}
-            step={0.1}
-            valueLabelDisplay="auto"
-            onChange={(_, newValue) => setToonScale(newValue as number)}
+            min={2.0} max={20.0} step={0.1}
+            onChange={setToonScale}
           />
         </>}
       </Box>

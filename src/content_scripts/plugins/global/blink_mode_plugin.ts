@@ -16,8 +16,12 @@ export default class BlinkModePlugin implements GlobalPlugin {
     #roundDelaySeconds = 0
     #roundIndex = 0
     #lastPath = ''
-    #path = ''
-    #wasBackdropOrLoading = false
+    #path = window.location.pathname
+    #lastRound: number | null = null
+    #waitingForRound = true
+    #awaitingNewRound = false
+    #hidden = false
+    #initialized = false
     #showTimeoutId: ReturnType<typeof setTimeout> | null = null
     #hideTimeoutId: ReturnType<typeof setTimeout> | null = null
     #observer: MutationObserver | null = null
@@ -26,9 +30,13 @@ export default class BlinkModePlugin implements GlobalPlugin {
         @inject(config.ChromeStorage) storage: ChromeStorage,
     ) {
         storage.createListener('blinkEnabled', (val) => {
-            this.#enabled = Boolean(val)
-            if (!this.#enabled) {
+            const enabled = Boolean(val)
+            if (enabled !== this.#enabled) {
+                this.#enabled = enabled
                 this.#resetBlinkState()
+                if (enabled && this.#initialized) {
+                    this.#syncRound()
+                }
             }
         })
 
@@ -62,16 +70,18 @@ export default class BlinkModePlugin implements GlobalPlugin {
     init(): void {
         this.#ensureStyleNode()
         this.#ensureObserver()
+        this.#initialized = true
+        this.#syncRound()
     }
 
     onPathChange(path: string): void {
         if (path !== this.#lastPath) {
-            this.#roundIndex = 0
+            this.#resetBlinkState()
             this.#lastPath = path
         }
         this.#path = path
-        if (!this.#isSupportedPath()) {
-            this.#resetBlinkState()
+        if (this.#initialized) {
+            this.#syncRound()
         }
     }
 
@@ -84,63 +94,88 @@ export default class BlinkModePlugin implements GlobalPlugin {
             return
         }
 
-        this.#observer = new MutationObserver(() => {
-            if (!this.#enabled || !this.#isSupportedPath()) {
-                return
-            }
-            if (this.#isBackdropThereOrLoading()) {
-                this.#wasBackdropOrLoading = true
-                if (!this.#isLoading()) {
-                    this.#hidePanorama()
-                }
-                return
-            }
-            if (this.#wasBackdropOrLoading) {
-                this.#wasBackdropOrLoading = false
-                this.#triggerBlink()
-            }
-        })
+        this.#observer = new MutationObserver(() => this.#syncRound())
 
         this.#observer.observe(document.body, {
             subtree: true,
             childList: true,
-            characterData: false,
+            attributes: true,
+            attributeFilter: ['data-state'],
         })
+    }
+
+    #syncRound(): void {
+        if (!this.#enabled || !this.#isSupportedPath()) {
+            return
+        }
+        const roundNumber = this.#getRoundNumber()
+        const newRound = roundNumber !== null && this.#lastRound !== null && roundNumber !== this.#lastRound
+        const backdrop = this.#isBackdropThere()
+        if (backdrop || newRound) {
+            if (backdrop && this.#isRoundResult()) {
+                this.#awaitingNewRound = true
+            }
+            if (!this.#waitingForRound) {
+                this.#clearTimeouts()
+                this.#waitingForRound = true
+            }
+            this.#hidePanorama()
+        }
+        if (this.#waitingForRound) {
+            this.#hidePanorama()
+            if (!this.#getPanoramaRoot() || this.#isLoading() || backdrop
+                || (this.#awaitingNewRound && roundNumber !== null && roundNumber === this.#lastRound)) {
+                return
+            }
+            this.#waitingForRound = false
+            this.#awaitingNewRound = false
+            this.#lastRound = roundNumber
+            if (roundNumber !== null) {
+                this.#roundIndex = roundNumber - 1
+            }
+            this.#triggerBlink()
+        } else if (this.#hidden) {
+            this.#hidePanorama()
+        }
     }
 
     #triggerBlink(): void {
         const visibleSeconds = this.#getVisibleSecondsForRound()
         this.#hidePanorama()
-        if (this.#showTimeoutId) {
-            clearTimeout(this.#showTimeoutId)
-        }
-        this.#showTimeoutId = setTimeout(() => this.#showPanorama(), this.#roundDelaySeconds * 1000)
-
-        if (this.#hideTimeoutId) {
-            clearTimeout(this.#hideTimeoutId)
+        this.#clearTimeouts()
+        if (this.#roundDelaySeconds === 0) {
+            this.#showPanorama()
+        } else {
+            this.#showTimeoutId = setTimeout(() => this.#showPanorama(), this.#roundDelaySeconds * 1000)
         }
         this.#hideTimeoutId = setTimeout(() => this.#hidePanorama(), (visibleSeconds + this.#roundDelaySeconds) * 1000)
         this.#roundIndex += 1
     }
 
     #resetBlinkState(): void {
-        this.#wasBackdropOrLoading = false
+        this.#waitingForRound = true
+        this.#awaitingNewRound = false
+        this.#lastRound = null
         this.#roundIndex = 0
-        if (this.#showTimeoutId) {
+        this.#clearTimeouts()
+        this.#showPanorama()
+    }
+
+    #clearTimeouts(): void {
+        if (this.#showTimeoutId !== null) {
             clearTimeout(this.#showTimeoutId)
             this.#showTimeoutId = null
         }
-        if (this.#hideTimeoutId) {
+        if (this.#hideTimeoutId !== null) {
             clearTimeout(this.#hideTimeoutId)
             this.#hideTimeoutId = null
         }
-        this.#showPanorama()
     }
 
     #getVisibleSecondsForRound(): number {
         if (this.#mode === 'random') {
             const max = Math.max(0.1, this.#randomMaxSeconds)
-            return Number((Math.random() * max).toFixed(1))
+            return Number((0.1 + Math.random() * (max - 0.1)).toFixed(1))
         }
         if (this.#mode === 'decrease') {
             const raw = this.#timeSeconds - (this.#decreaseStepSeconds * this.#roundIndex)
@@ -158,6 +193,7 @@ export default class BlinkModePlugin implements GlobalPlugin {
     }
 
     #hidePanorama(): void {
+        this.#hidden = true
         const root = this.#getPanoramaRoot()
         if (root) {
             root.classList.add('extenssr-blink-hidden')
@@ -165,29 +201,45 @@ export default class BlinkModePlugin implements GlobalPlugin {
     }
 
     #showPanorama(): void {
+        this.#hidden = false
         document.querySelectorAll('.extenssr-blink-hidden').forEach((el) => {
             el.classList.remove('extenssr-blink-hidden')
         })
     }
 
     #isLoading(): boolean {
+        const panoramaContainer = document.querySelector('[data-qa="panorama-canvas"]')?.parentElement
         return Boolean(
             document.querySelector('[class*=fullscreen-spinner_root__]')
             || document.querySelector('[class*=round-score-2_isMounted__]')
             || document.querySelector('[class*=new-game-2_isAnimated__]')
-            || !document.querySelector('.widget-scene-canvas')
+            || panoramaContainer?.querySelector(':scope > [class*="_root_"][class*="_backgroundSolid_"]')
+            || !this.#getPanoramaRoot()?.querySelector('.widget-scene-canvas')
         )
     }
 
-    #isBackdropThereOrLoading(): boolean {
+    #getRoundNumber(): number | null {
+        const current = document.querySelector('[data-qa="current-round-number"], [data-qa="round-number"]')
+        const match = current?.textContent?.match(/\d+/)
+        return match ? Number(match[0]) : null
+    }
+
+    #isRoundResult(): boolean {
         return Boolean(
-            this.#isLoading()
+            document.querySelector('[data-qa="standard-round-result"]')
+            || document.querySelector('[data-qa="result-view-bottom"]')
             || document.querySelector('[class*=result-layout_root__]')
+            || document.querySelector('[class*=round-score_container__]')
+        )
+    }
+
+    #isBackdropThere(): boolean {
+        return Boolean(
+            this.#isRoundResult()
             || document.querySelector('[class*=overlay_backdrop__]')
             || document.querySelector('[class*=round-starting_wrapper__]')
             || document.querySelector('[class*=popup_backdrop__]')
             || document.querySelector('[class*=game-starting_container__]')
-            || document.querySelector('[class*=round-score_container__]')
             || document.querySelector('[class*=overlay-modal_backlight__]')
         )
     }

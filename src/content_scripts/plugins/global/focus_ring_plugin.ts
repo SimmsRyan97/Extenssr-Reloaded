@@ -61,7 +61,7 @@ export default class FocusRingPlugin implements GlobalPlugin {
     }
 
     #isGameplayPath(): boolean {
-        return /^\/(game|challenge)\//.test(this.#path)
+        return /^\/(game|challenge|duels|team-duels|battle-royale)(?:\/|$)/.test(this.#path)
     }
 
     #guessMapSelector(): string {
