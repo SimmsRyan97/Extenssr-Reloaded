@@ -10,6 +10,7 @@ export default class FocusRingPlugin implements GlobalPlugin {
     #storage: ChromeStorage
     #overlay: HTMLDivElement | null = null
     #maskPath: SVGPathElement | null = null
+    #hudPath: SVGPathElement | null = null
     #outlinePath: SVGPathElement | null = null
     #path = window.location.pathname
     #onResize = () => this.#render()
@@ -20,6 +21,7 @@ export default class FocusRingPlugin implements GlobalPlugin {
     #lastBypassState = false
     #statePollId: number | null = null
     #lastMapRectKey = ''
+    #lastHudWindows = ''
     #onPointerMove = (event: PointerEvent) => {
         const target = event.target instanceof Element ? event.target : null
         const hoveredMap = target?.closest(this.#guessMapSelector())
@@ -45,6 +47,7 @@ export default class FocusRingPlugin implements GlobalPlugin {
         storage.createListener('focusRingEnabled', () => this.#render())
         storage.createListener('focusRingSize', () => this.#render())
         storage.createListener('focusRingShape', () => this.#render())
+        storage.createListener('hideCompass', () => this.#render())
         window.addEventListener('resize', this.#onResize)
         window.addEventListener('pointermove', this.#onPointerMove, { passive: true })
         window.addEventListener('keydown', this.#onKeyDown)
@@ -160,23 +163,56 @@ export default class FocusRingPlugin implements GlobalPlugin {
 
     #buildHudWindows(width: number, height: number): string {
         const windows: string[] = []
+        const hideCompass = this.#storage.getCachedValue('hideCompass')
+        const padding = 6
 
-        const topMiddleWindow = this.#buildWindowPath(width, height, (width / 2) - 230, 8, (width / 2) + 230, 76)
-        if (topMiddleWindow.length > 0) {
-            windows.push(topMiddleWindow)
+        const visibleRects = (selector: string): DOMRect[] => Array.from(document.querySelectorAll(selector))
+            .filter(node => this.#isVisibleElement(node))
+            .map(node => node.getBoundingClientRect())
+
+        if (!hideCompass) {
+            const compass = visibleRects('[data-game-hud][class*="_compassContainer_"], [class*="panorama-compass_compassContainer__"]')
+                .find(rect => rect.top < height / 2)
+            if (compass) {
+                windows.push(this.#buildWindowPath(width, height,
+                    Math.floor(compass.left) - padding, Math.floor(compass.top) - padding,
+                    Math.ceil(compass.right) + padding, Math.ceil(compass.bottom) + padding))
+            }
         }
 
-        const topRightWindow = this.#buildWindowPath(width, height, width - 340, 8, width - 8, 128)
-        if (topRightWindow.length > 0) {
-            windows.push(topRightWindow)
+        const score = visibleRects('[data-qa="rounds-status"]')[0]
+            || visibleRects('[data-game-hud][class*="_status_"]')[0]
+        if (score) {
+            windows.push(this.#buildWindowPath(width, height,
+                Math.floor(score.left) - padding, Math.floor(score.top) - padding,
+                Math.ceil(score.right) + padding, Math.ceil(score.bottom) + padding))
+        } else {
+            windows.push(this.#buildWindowPath(width, height, width - 340, 8, width - 8, 128))
         }
 
-        const bottomLeftWindow = this.#buildWindowPath(width, height, 8, height - 300, 122, height - 8)
-        if (bottomLeftWindow.length > 0) {
-            windows.push(bottomLeftWindow)
+        const controls = [
+            '[data-qa="pano-zoom-in"]',
+            '[data-qa="pano-zoom-out"]',
+            '[data-qa="in-game-settings-button"]',
+            '[data-qa="more-actions-toggle"]',
+            '[data-qa="undo-move"]',
+            '[data-qa="set-checkpoint"]',
+            '[data-qa="return-to-start"]',
+            '[data-game-hud][class*="_contacts_"]',
+        ]
+        if (!hideCompass) {
+            controls.push('[data-qa="compass"]:not(img)')
         }
+        const controlRects = visibleRects(controls.join(','))
+            .filter(rect => rect.left < width / 2 && rect.top > height * 0.4 && rect.width < width / 2)
+        const left = controlRects.length ? Math.min(8, ...controlRects.map(rect => Math.floor(rect.left) - padding)) : 8
+        const top = controlRects.length
+            ? Math.min(...controlRects.map(rect => Math.floor(rect.top) - padding))
+            : height - (hideCompass ? 240 : 300)
+        const right = controlRects.length ? Math.max(122, ...controlRects.map(rect => Math.ceil(rect.right) + padding)) : 122
+        windows.push(this.#buildWindowPath(width, height, left, top, right, height - 8))
 
-        return windows.join(' ')
+        return windows.filter(Boolean).join(' ')
     }
 
     #computeBypassState(): boolean {
@@ -192,6 +228,8 @@ export default class FocusRingPlugin implements GlobalPlugin {
             const uiBypassNow = this.#hasVisibleMatch(this.#uiBypassSelector()) || this.#hasVisibleSettingsOverlay()
             const bypassNow = uiBypassNow || Date.now() < this.#escBypassUntil
             let mapRectChanged = false
+            const hudChanged = !bypassNow && this.#storage.getCachedValue('focusRingEnabled') && this.#isGameplayPath()
+                && this.#buildHudWindows(window.innerWidth, window.innerHeight) !== this.#lastHudWindows
             if (this.#mapHovered) {
                 const mapElement = this.#hoveredMapElement
                     ?? (document.querySelector(this.#guessMapSelector()) as HTMLElement | null)
@@ -204,7 +242,7 @@ export default class FocusRingPlugin implements GlobalPlugin {
                 this.#lastMapRectKey = ''
             }
 
-            if (uiBypassNow !== this.#uiBypassActive || bypassNow !== this.#lastBypassState || mapRectChanged) {
+            if (uiBypassNow !== this.#uiBypassActive || bypassNow !== this.#lastBypassState || mapRectChanged || hudChanged) {
                 this.#uiBypassActive = uiBypassNow
                 this.#lastBypassState = bypassNow
                 this.#render()
@@ -222,7 +260,7 @@ export default class FocusRingPlugin implements GlobalPlugin {
     }
 
     #ensureElements(): void {
-        if (this.#overlay && this.#maskPath && this.#outlinePath) {
+        if (this.#overlay && this.#maskPath && this.#hudPath && this.#outlinePath) {
             return
         }
 
@@ -247,21 +285,46 @@ export default class FocusRingPlugin implements GlobalPlugin {
             pointerEvents: 'none',
         })
 
+        const defs = document.createElementNS(svgNs, 'defs')
+        const mask = document.createElementNS(svgNs, 'mask')
+        mask.setAttribute('id', 'extenssr-focus-area-mask')
+        mask.setAttribute('mask-type', 'luminance')
+        mask.setAttribute('maskUnits', 'userSpaceOnUse')
+        mask.setAttribute('x', '0')
+        mask.setAttribute('y', '0')
+        mask.setAttribute('width', '100%')
+        mask.setAttribute('height', '100%')
+
+        const maskBackground = document.createElementNS(svgNs, 'rect')
+        maskBackground.setAttribute('width', '100%')
+        maskBackground.setAttribute('height', '100%')
+        maskBackground.setAttribute('fill', 'white')
+
         const maskPath = document.createElementNS(svgNs, 'path')
-        maskPath.setAttribute('fill', 'rgba(0,0,0,0.99)')
-        maskPath.setAttribute('fill-rule', 'evenodd')
+        maskPath.setAttribute('fill', 'black')
+        const hudPath = document.createElementNS(svgNs, 'path')
+        hudPath.setAttribute('fill', 'black')
+        mask.append(maskBackground, maskPath, hudPath)
+        defs.append(mask)
+
+        const blackout = document.createElementNS(svgNs, 'rect')
+        blackout.setAttribute('width', '100%')
+        blackout.setAttribute('height', '100%')
+        blackout.setAttribute('fill', 'rgba(0,0,0,0.99)')
+        blackout.setAttribute('mask', 'url(#extenssr-focus-area-mask)')
 
         const outlinePath = document.createElementNS(svgNs, 'path')
         outlinePath.setAttribute('fill', 'none')
         outlinePath.setAttribute('stroke', 'rgba(255,255,255,0.35)')
         outlinePath.setAttribute('stroke-width', '1')
 
-        svg.append(maskPath, outlinePath)
+        svg.append(defs, blackout, outlinePath)
         overlay.append(svg)
         ;(document.body || document.documentElement).append(overlay)
 
         this.#overlay = overlay
         this.#maskPath = maskPath
+        this.#hudPath = hudPath
         this.#outlinePath = outlinePath
     }
 
@@ -331,7 +394,7 @@ export default class FocusRingPlugin implements GlobalPlugin {
         }
 
         this.#ensureElements()
-        if (!this.#overlay || !this.#maskPath || !this.#outlinePath) {
+        if (!this.#overlay || !this.#maskPath || !this.#hudPath || !this.#outlinePath) {
             return
         }
 
@@ -345,9 +408,9 @@ export default class FocusRingPlugin implements GlobalPlugin {
         const cx = width / 2
         const cy = height / 2
 
-        const outer = `M 0 0 H ${width} V ${height} H 0 Z`
         const innerShape = this.#buildShapePath(shape, cx, cy, radius)
         const hudHoles = this.#buildHudWindows(width, height)
+        this.#lastHudWindows = hudHoles
 
         let mapHole = ''
         const mapElement = this.#hoveredMapElement
@@ -364,7 +427,8 @@ export default class FocusRingPlugin implements GlobalPlugin {
             }
         }
 
-        this.#maskPath.setAttribute('d', `${outer} ${innerShape} ${hudHoles} ${mapHole}`)
+        this.#maskPath.setAttribute('d', innerShape)
+        this.#hudPath.setAttribute('d', `${hudHoles} ${mapHole}`)
         this.#outlinePath.setAttribute('d', innerShape)
     }
 }

@@ -8,6 +8,7 @@ import { CoopHandler } from 'coop/coop_handler'
 import AbyssLogger from 'logging/abyss_logger'
 import migrate from './migrate'
 import DBManager from 'databases/db_manager'
+import DiagnosticRecorder from 'debugging/diagnostic_recorder'
 
 
 browser.runtime.onInstalled.addListener((details) => {
@@ -20,6 +21,7 @@ browser.runtime.onInstalled.addListener((details) => {
 
 createStorageAndBroker(true).then(([storage, broker]) => {
     const workerLogger = new AbyssLogger(broker)
+    new DiagnosticRecorder(storage, broker)
 
     broker.createListener('abyssMessage', 'Abyss logger', async (message) => {
         const debuggable = await storage.getValue('debuggable')

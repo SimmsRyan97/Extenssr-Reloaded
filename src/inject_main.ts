@@ -6,6 +6,7 @@ import streetviewOverrider, { addStreetviewListeners, StreetviewNotifier } from 
 import { ChromeInjectedToContentBroker } from 'messaging/content_to_injected_broker'
 import GoogleNotifier from 'injected_scripts/maps_api_injecter'
 import mapsOverrider from 'injected_scripts/maps'
+import { captureWindowErrors, DIAGNOSTIC_FLAG, DIAGNOSTIC_MESSAGE, DiagnosticEntry, installConsoleCapture } from 'debugging/diagnostics'
 
 declare global {
 	interface Window {
@@ -20,6 +21,14 @@ if (window.__extenssrInjectMainBooted) {
 	console.log('[Extenssr] inject_main booting')
 
 	const broker = new ChromeInjectedToContentBroker()
+	const diagnosticsEnabled = () => document.documentElement?.getAttribute(DIAGNOSTIC_FLAG) === 'true'
+	const sendDiagnostic = (entry: DiagnosticEntry) => window.postMessage({ [DIAGNOSTIC_MESSAGE]: entry }, '*')
+	const setConsoleCapture = installConsoleCapture(console, 'page', diagnosticsEnabled, sendDiagnostic)
+	const syncConsoleCapture = () => setConsoleCapture(diagnosticsEnabled())
+	const diagnosticObserver = new MutationObserver(syncConsoleCapture)
+	diagnosticObserver.observe(document.documentElement, { attributes: true, attributeFilter: [DIAGNOSTIC_FLAG] })
+	syncConsoleCapture()
+	captureWindowErrors('page', diagnosticsEnabled, sendDiagnostic)
 	const map_notifier = new MapNotifier()
 	const streetview_notifier = new StreetviewNotifier()
 	const google_notifier = new GoogleNotifier()

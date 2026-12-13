@@ -35,8 +35,8 @@ export default function canvasInject(broker: ChromeInjectedToContentBroker): voi
         contexts.set(canvas, context)
         watchContextDraws(context, () => {
             const overlay = overlays.get(canvas) || attachOverlay(canvas, context)
-            if (overlay && context.getParameter(context.FRAMEBUFFER_BINDING) === null) {
-                // Cache even while disabled: Google clears its drawing buffer after compositing.
+            if (overlay && overlay.shouldCaptureFrame() && context.getParameter(context.FRAMEBUFFER_BINDING) === null) {
+                // Google clears its drawing buffer after compositing.
                 overlay.captureFrame()
             }
         })
@@ -90,14 +90,6 @@ export default function canvasInject(broker: ChromeInjectedToContentBroker): voi
             }
         }
     }
-
-    const observer = new MutationObserver(attachOverlays)
-    observer.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['class', 'style']
-    })
 
     const watch = (): void => {
         attachOverlays()

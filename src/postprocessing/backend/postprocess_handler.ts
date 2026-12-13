@@ -84,7 +84,11 @@ export class PostprocessHandler {
                 if (!wasAiEnabled) {
                     this.lastAiFrameVersion = -1
                 }
-                this.aiOverlay.initModel().catch(error => {
+                this.aiOverlay.initModel().then(() => {
+                    if (this.aiOverlay.enabled) {
+                        this.dirtifier.dirtify()
+                    }
+                }).catch(error => {
                     console.error('[Extenssr] Failed to load the AI model.', error)
                 })
             }

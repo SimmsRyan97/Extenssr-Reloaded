@@ -13,6 +13,7 @@ import { Message } from './broker'
 import { Polygon } from 'geocoding/geojson/gejson'
 import { LocationSource, SavedLocation } from 'location_saving/location'
 import { ScreenshotDTO } from 'databases/saved_locations'
+import { DiagnosticEntry } from 'debugging/diagnostics'
 
 export type Messages = {
     setValue: Message<Partial<SettingsKeys>>
@@ -22,6 +23,9 @@ export type Messages = {
     reloadExtension: Message<void>
     reloadPage: Message<void>
     abyssMessage: Message<AbyssMessage>
+    diagnosticLog: Message<DiagnosticEntry>
+    getDiagnostics: Message<void, DiagnosticEntry[]>
+    clearDiagnostics: Message<void>
     startStreak: Message<Game>
     queryStreak: Message<string, Streak>
     streakRoundEnd: Message<Game, Streak>

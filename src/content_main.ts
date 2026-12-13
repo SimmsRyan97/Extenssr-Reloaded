@@ -22,6 +22,7 @@ import { ChromeContentToInjectedBroker } from 'messaging/content_to_injected_bro
 import DebugLogger from 'logging/debug_logger'
 import DebugHandler from 'debugging/debug_handler'
 import CSSEffectMaterialHandler from 'postprocessing/frontend/css_effect_material_handler'
+import { captureWindowErrors, DIAGNOSTIC_FLAG, DIAGNOSTIC_MESSAGE, DiagnosticEntry, installConsoleCapture } from 'debugging/diagnostics'
 declare const DEBUGGING: boolean
 
 // Scripts that are injected directly into the DOM.
@@ -30,6 +31,34 @@ injectAllScripts()
 console.time('createStorageAndBroker')
 const [storage, messageBroker] = await createStorageAndBroker()
 console.timeEnd('createStorageAndBroker')
+
+const reportDiagnosticError = console.error.bind(console)
+const sendDiagnostic = (entry: DiagnosticEntry) => {
+    void messageBroker.sendExternalMessage('diagnosticLog', entry).catch(error => reportDiagnosticError('[Extenssr] Failed to record diagnostics.', error))
+}
+const diagnosticsEnabled = () => storage.getCachedValue('debuggable')
+const setConsoleCapture = installConsoleCapture(console, 'content', diagnosticsEnabled, sendDiagnostic)
+captureWindowErrors('content', diagnosticsEnabled, sendDiagnostic)
+storage.createListener('debuggable', enabled => {
+    setConsoleCapture(enabled)
+    if (document.documentElement) {
+        document.documentElement.setAttribute(DIAGNOSTIC_FLAG, String(enabled))
+    } else {
+        document.addEventListener('DOMContentLoaded', () => {
+            document.documentElement.setAttribute(DIAGNOSTIC_FLAG, String(diagnosticsEnabled()))
+        }, { once: true })
+    }
+})
+window.addEventListener('message', event => {
+    if (event.source !== window || !diagnosticsEnabled()) {
+        return
+    }
+    const entry = event.data?.[DIAGNOSTIC_MESSAGE] as DiagnosticEntry | undefined
+    if (entry?.source === 'page' && typeof entry.timestamp === 'number' && typeof entry.message === 'string'
+        && ['log', 'info', 'warn', 'error', 'debug'].includes(entry.level)) {
+        sendDiagnostic({ ...entry, message: entry.message.slice(0, 2000) })
+    }
+})
 
 // Debug only
 injectReloadAlert(messageBroker)

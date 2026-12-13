@@ -12,6 +12,7 @@ export default class DirectCanvasPostprocessor {
     active = false
     hasSourceFrame = false
     captureFailed = false
+    lastCaptureTime = -Infinity
 
     constructor(sourceCanvas: HTMLCanvasElement, brokerOrContext: ChromeInjectedToContentBroker | WebGLRenderingContext, optionalBroker?: ChromeInjectedToContentBroker) {
         this.sourceCanvas = sourceCanvas
@@ -45,11 +46,10 @@ export default class DirectCanvasPostprocessor {
                 this.overlayCanvas.style.display = 'none'
             } else if (!wasActive) {
                 this.captureFailed = false
+                this.broker.sendInternalMessage('refreshOffscreenContent', null)
                 if (this.hasSourceFrame) {
                     this.overlayCanvas.style.display = 'block'
                     this.#scheduleRender()
-                } else {
-                    this.broker.sendInternalMessage('refreshOffscreenContent', null)
                 }
             } else {
                 this.#scheduleRender()
@@ -63,6 +63,10 @@ export default class DirectCanvasPostprocessor {
         })
     }
 
+    shouldCaptureFrame(): boolean {
+        return !this.captureFailed && (this.active || performance.now() - this.lastCaptureTime >= 1000)
+    }
+
     captureFrame(): void {
         if (this.captureFailed || !this.sourceCanvas.isConnected || this.sourceCanvas.width <= 0 || this.sourceCanvas.height <= 0) {
             return
@@ -71,6 +75,7 @@ export default class DirectCanvasPostprocessor {
             this.#syncSize()
             this.handler.captureSource()
             this.hasSourceFrame = true
+            this.lastCaptureTime = performance.now()
             if (this.active) {
                 this.overlayCanvas.style.display = 'block'
                 this.#scheduleRender()
@@ -102,7 +107,9 @@ export default class DirectCanvasPostprocessor {
                 this.overlayCanvas.style.display = 'none'
                 return
             }
-            this.#scheduleRender()
+            if (this.handler.hasAnimations) {
+                this.#scheduleRender()
+            }
         })
     }
 

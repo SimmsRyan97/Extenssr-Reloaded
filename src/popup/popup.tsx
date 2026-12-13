@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from 'react'
+import React, { createContext, useCallback, useContext, useState, useEffect } from 'react'
 import Container from '@mui/material/Container'
 import Tabs from '@mui/material/Tabs'
 import Tab from '@mui/material/Tab'
@@ -17,6 +17,7 @@ import { SettingsKeys } from 'storage/storage'
 import { ChromeStorage } from 'storage/chrome_storage'
 import CasinoIcon from '@mui/icons-material/Casino'
 import NumberSlider from './number_slider'
+import { createDiagnosticReport } from 'debugging/diagnostic_report'
 
 type TabPanelProps = {
   children: React.ReactNode,
@@ -72,8 +73,12 @@ export type SettingToggleProp<Key extends keyof SettingsKeys> = {
   disabled?: boolean
 }
 
+const AccessibilityContext = createContext(false)
+
 function GridToggleSetting<Key extends keyof SettingsKeys>({ storage, storageKey, label, tooltip, disabled = false }: SettingToggleProp<Key>) {
   const [val, setVal] = useSetting(storage, storageKey)
+  const accessible = useContext(AccessibilityContext)
+  const descriptionId = `setting-${String(storageKey)}-description`
   return <Box
     sx={{
       border: '1px solid',
@@ -97,10 +102,11 @@ function GridToggleSetting<Key extends keyof SettingsKeys>({ storage, storageKey
       checked={val as boolean}
       disabled={disabled}
       onChange={(evt) => setVal(evt.target.checked as SettingsKeys[Key])}
-      size="small"
+      size={accessible ? 'medium' : 'small'}
+      inputProps={{ 'aria-label': label, 'aria-describedby': tooltip ? descriptionId : undefined }}
       sx={{ gridColumn: 2, gridRow: 1, m: 0 }}
     />
-    {tooltip && <Typography variant="caption" color="text.secondary" sx={{ gridColumn: '1 / 3', gridRow: 2, width: '100%', lineHeight: 1.2 }}>{tooltip}</Typography>}
+    {tooltip && <Typography id={descriptionId} variant="caption" color="text.secondary" sx={{ gridColumn: '1 / 3', gridRow: 2, width: '100%', lineHeight: 1.2 }}>{tooltip}</Typography>}
   </Box>
 }
 
@@ -167,20 +173,21 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
               color="primary"
               checked={blinkEnabled}
               disabled={seedLocked}
+              inputProps={{ 'aria-describedby': 'blink-description' }}
               onChange={(evt) => setBlinkEnabled(evt.target.checked)}
             />
           }
           sx={{ width: '100%', m: 0, justifyContent: 'space-between' }}
         />
-        <Typography variant="caption" color="text.secondary">
+        <Typography id="blink-description" variant="caption" color="text.secondary">
           Show panorama briefly each round, then black it out.
         </Typography>
         {blinkEnabled && <Box sx={{ mt: 1.5 }}>
           <Typography variant="body2" sx={{ mb: 0.5 }}>Round timing mode</Typography>
-          <Box sx={{ display: 'flex', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
-            <Button disabled={seedLocked} size="small" variant={selectedBlinkMode === 'fixed' ? 'contained' : 'outlined'} onClick={() => setMode('fixed')}>Fixed</Button>
-            <Button disabled={seedLocked} size="small" variant={selectedBlinkMode === 'decrease' ? 'contained' : 'outlined'} onClick={() => setMode('decrease')}>Decrease each round</Button>
-            <Button disabled={seedLocked} size="small" variant={selectedBlinkMode === 'random' ? 'contained' : 'outlined'} onClick={() => setMode('random')}>Random</Button>
+          <Box role="group" aria-label="Round timing mode" sx={{ display: 'flex', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+            <Button disabled={seedLocked} size="small" aria-pressed={selectedBlinkMode === 'fixed'} variant={selectedBlinkMode === 'fixed' ? 'contained' : 'outlined'} onClick={() => setMode('fixed')}>Fixed</Button>
+            <Button disabled={seedLocked} size="small" aria-pressed={selectedBlinkMode === 'decrease'} variant={selectedBlinkMode === 'decrease' ? 'contained' : 'outlined'} onClick={() => setMode('decrease')}>Decrease each round</Button>
+            <Button disabled={seedLocked} size="small" aria-pressed={selectedBlinkMode === 'random'} variant={selectedBlinkMode === 'random' ? 'contained' : 'outlined'} onClick={() => setMode('random')}>Random</Button>
           </Box>
 
           {selectedBlinkMode === 'fixed' && <>
@@ -242,12 +249,13 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
               color="primary"
               checked={focusRingEnabled}
               disabled={seedLocked}
+              inputProps={{ 'aria-describedby': 'focus-ring-description' }}
               onChange={(evt) => setFocusRingEnabled(evt.target.checked)}
             />
           }
           sx={{ width: '100%', m: 0, justifyContent: 'space-between' }}
         />
-        <Typography variant="caption" color="text.secondary">{effectTips.focusRing}</Typography>
+        <Typography id="focus-ring-description" variant="caption" color="text.secondary">{effectTips.focusRing}</Typography>
 
         {focusRingEnabled && <>
           <NumberSlider
@@ -284,6 +292,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
               color="primary"
               checked={pixelate}
               disabled={seedLocked}
+              inputProps={{ 'aria-describedby': 'pixelate-description' }}
               onChange={(evt) => {
                 setPixelate(evt.target.checked)
               }}
@@ -291,7 +300,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
           }
           sx={{ width: '100%', m: 0, justifyContent: 'space-between' }}
         />
-        <Typography variant="caption" color="text.secondary">{effectTips.pixelate}</Typography>
+        <Typography id="pixelate-description" variant="caption" color="text.secondary">{effectTips.pixelate}</Typography>
         {pixelate && <>
           <NumberSlider
             label="Pixelate strength" value={pixelateScaling}
@@ -311,6 +320,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
               color="primary"
               checked={toon}
               disabled={seedLocked}
+              inputProps={{ 'aria-describedby': 'toon-description' }}
               onChange={(evt) => {
                 setToon(evt.target.checked)
               }}
@@ -318,7 +328,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
           }
           sx={{ width: '100%', m: 0, justifyContent: 'space-between' }}
         />
-        <Typography variant="caption" color="text.secondary">{effectTips.toon}</Typography>
+        <Typography id="toon-description" variant="caption" color="text.secondary">{effectTips.toon}</Typography>
         {toon && <>
           <NumberSlider
             label="Toon strength" value={toonScale}
@@ -330,6 +340,7 @@ function CameraEffectsTab({ storage, value, index, broker }: TabProps) {
       </Box>
 
       <Box
+        data-effect-grid
         sx={{
           display: 'grid',
           gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' },
@@ -410,6 +421,7 @@ function SpecialEffectsTab({ storage, value, index, broker }: TabProps) {
         Visual extras that can be heavier on performance.
       </Typography>
       <Box
+        data-effect-grid
         sx={{
           display: 'grid',
           gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' },
@@ -446,18 +458,21 @@ function SpecialEffectsTab({ storage, value, index, broker }: TabProps) {
     </Container>
   </TabPanel>
 }
-function OtherTab({ storage, value, index }: TabProps) {
+function OtherTab({ storage, value, index, broker }: TabProps) {
   const [debuggable, setDebuggable] = useSetting(storage, 'debuggable')
+  const [diagnosticError, setDiagnosticError] = useState('')
+  const accessible = useContext(AccessibilityContext)
   return <TabPanel value={value} index={index}>
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Box
+        data-effect-grid
         sx={{
           display: 'grid',
           gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' },
           gap: 1,
         }}
       >
-        <GridToggleSetting label={'Accessibility mode'} storageKey={'enableAccessibilityMode'} storage={storage} tooltip={'Adjusts UI placement for easier readability.'} />
+        <GridToggleSetting label={'Accessibility mode'} storageKey={'enableAccessibilityMode'} storage={storage} tooltip={'Larger text and controls, stronger contrast and clearer keyboard focus in this popup.'} />
         <Box
           sx={{
             border: '1px solid',
@@ -475,36 +490,43 @@ function OtherTab({ storage, value, index }: TabProps) {
         >
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="body2" sx={{ lineHeight: 1.2 }}>Debugging</Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, mt: 0.25 }}>Enables local logs and diagnostic downloads.</Typography>
+            <Typography id="debugging-description" variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, mt: 0.25 }}>Records console messages and setting changes locally while enabled.</Typography>
           </Box>
           <Switch
             color="primary"
             checked={debuggable}
             onChange={(evt) => setDebuggable(evt.target.checked)}
-            size="small"
+            size={accessible ? 'medium' : 'small'}
+            inputProps={{ 'aria-label': 'Debugging', 'aria-describedby': 'debugging-description' }}
           />
         </Box>
       </Box>
 
       <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Debug actions</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+          Reports include browser and device details, effect settings, and captured logs. Logs may contain personal data, URLs or game details. Review before sharing; nothing is sent automatically.
+        </Typography>
+        {diagnosticError && <Typography role="alert" variant="caption" color="error">{diagnosticError}</Typography>}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
           <Button
             variant="contained"
             color="primary"
             disabled={!debuggable}
-            onClick={() => {
-              storage.getValueCb('logs', (logs: SettingsKeys['logs']) => {
-                storage.getValueCb('events', (events: SettingsKeys['events']) => {
-                  const a = document.createElement('a')
-                  const items = { logs: logs, events: events }
-                  const file = new Blob([JSON.stringify(items)], { type: 'application/json' })
-                  a.href = URL.createObjectURL(file)
-                  a.download = 'bugreport.json'
-                  a.click()
-                  URL.revokeObjectURL(a.href)
-                })
-              })
+            onClick={async () => {
+              try {
+                setDiagnosticError('')
+                const report = await createDiagnosticReport(storage, broker)
+                const a = document.createElement('a')
+                const file = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
+                a.href = URL.createObjectURL(file)
+                a.download = 'bugreport.json'
+                a.click()
+                URL.revokeObjectURL(a.href)
+              } catch (error) {
+                console.error('[Extenssr] Failed to create the bug report.', error)
+                setDiagnosticError('Could not create the bug report. Check the extension console and try again.')
+              }
             }}
           >
             Download full bug report
@@ -513,9 +535,18 @@ function OtherTab({ storage, value, index }: TabProps) {
             disabled={!debuggable}
             variant="outlined"
             color="primary"
-            onClick={() => {
-              storage.setValue('events', [])
-              storage.setValue('logs', [])
+            onClick={async () => {
+              try {
+                setDiagnosticError('')
+                await Promise.all([
+                  storage.setValue('events', []),
+                  storage.setValue('logs', []),
+                  broker.sendExternalMessage('clearDiagnostics', undefined),
+                ])
+              } catch (error) {
+                console.error('[Extenssr] Failed to clear debugging data.', error)
+                setDiagnosticError('Could not clear debugging data. Check the extension console and try again.')
+              }
             }}
           >
             Clear debugging data
@@ -552,6 +583,7 @@ function ResetTab({ value, index }: { value: number, index: number }) {
 
 function Popup({ storage, messageBroker }: PopupProps): JSX.Element {
   const [selectedTab, setSelectedTab] = useState(0)
+  const [accessible] = useSetting(storage, 'enableAccessibilityMode')
   const resetAllSettings = async (): Promise<void> => {
     const ok = window.confirm('Reset all Extenssr settings to defaults?')
     if (!ok) {
@@ -570,7 +602,46 @@ function Popup({ storage, messageBroker }: PopupProps): JSX.Element {
   }
   let tabIdx = 0
   return (
-    <Container maxWidth="lg" style={{ maxHeight: 'lg', padding: 0 }}>
+    <AccessibilityContext.Provider value={accessible}>
+    <Container
+      maxWidth="lg"
+      data-accessibility-mode={accessible ? 'on' : 'off'}
+      style={{ maxHeight: 'lg', padding: 0 }}
+      sx={accessible ? {
+        color: '#111',
+        backgroundColor: '#fff',
+        '& [data-effect-grid]': { gridTemplateColumns: 'minmax(0, 1fr) !important' },
+        '& .MuiTypography-root, & .MuiFormControlLabel-label, & .MuiButton-root, & .MuiTab-root, & .MuiInputBase-input, & .MuiSelect-select': {
+          fontSize: '16px !important',
+          lineHeight: '1.4 !important',
+        },
+        '& .MuiTypography-root': { color: '#111 !important' },
+        '& .MuiTabs-root': { backgroundColor: '#003f73' },
+        '& .MuiTab-root': { minHeight: 48, color: '#fff !important', opacity: 1 },
+        '& .MuiTabs-indicator': { backgroundColor: '#fff', height: 3 },
+        '& .MuiButton-root': { minHeight: 44, lineHeight: '1.4 !important', whiteSpace: 'normal' },
+        '& .MuiIconButton-root': { minWidth: 44, minHeight: 44 },
+        '& .MuiInputBase-root': { minHeight: 44 },
+        '& .MuiOutlinedInput-notchedOutline': { borderColor: '#595959' },
+        '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#005fcc' },
+        '& .MuiSwitch-root': { height: 44, padding: '15px 12px', margin: 0 },
+        '& .MuiSwitch-switchBase': { top: 3 },
+        '& .MuiSwitch-track': { backgroundColor: '#4a4a4a !important', opacity: '1 !important' },
+        '& .MuiSwitch-thumb': { backgroundColor: '#fff', boxShadow: '0 0 0 1px #333' },
+        '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#005fcc !important' },
+        '& .MuiSwitch-switchBase.Mui-disabled .MuiSwitch-thumb': { backgroundColor: '#e0e0e0' },
+        '& .MuiSwitch-switchBase.Mui-disabled + .MuiSwitch-track': { backgroundColor: '#aaa !important' },
+        '& .MuiSlider-root': { padding: '20px 0' },
+        '& .MuiSlider-rail': { backgroundColor: '#595959', opacity: 1 },
+        '& .MuiSlider-thumb': { width: 22, height: 22 },
+        '& .MuiButtonBase-root:focus-visible, & input:focus-visible, & .MuiSwitch-root:focus-within, & .MuiSlider-root:focus-within .MuiSlider-thumb': {
+          outline: '3px solid #005fcc',
+          outlineOffset: 2,
+          boxShadow: '0 0 0 3px #fff',
+        },
+        '& a': { color: '#0645ad', textDecoration: 'underline' },
+      } : undefined}
+    >
       <AppBar color='primary' position="static">
         <Tabs
           textColor='inherit'
@@ -580,10 +651,10 @@ function Popup({ storage, messageBroker }: PopupProps): JSX.Element {
           variant="fullWidth"
           sx={{ minHeight: 40 }}
         >
-          <Tab label="Camera" color='primary' sx={{ minHeight: 40, minWidth: 0, px: 0.25, fontSize: '0.72rem', letterSpacing: 0.2 }} />
-          <Tab label="Special" color='primary' sx={{ minHeight: 40, minWidth: 0, px: 0.25, fontSize: '0.72rem', letterSpacing: 0.2 }} />
-          <Tab label="Other" color='primary' sx={{ minHeight: 40, minWidth: 0, px: 0.25, fontSize: '0.72rem', letterSpacing: 0.2 }} />
-          <Tab label="Reset" color='primary' sx={{ minHeight: 40, minWidth: 0, px: 0.25, fontSize: '0.72rem', letterSpacing: 0.2 }} />
+          <Tab id="nav-tab-0" aria-controls="nav-tabpanel-0" label="Camera" color='primary' sx={{ minHeight: 40, minWidth: 0, px: 0.25, fontSize: '0.72rem', letterSpacing: 0.2 }} />
+          <Tab id="nav-tab-1" aria-controls="nav-tabpanel-1" label="Special" color='primary' sx={{ minHeight: 40, minWidth: 0, px: 0.25, fontSize: '0.72rem', letterSpacing: 0.2 }} />
+          <Tab id="nav-tab-2" aria-controls="nav-tabpanel-2" label="Other" color='primary' sx={{ minHeight: 40, minWidth: 0, px: 0.25, fontSize: '0.72rem', letterSpacing: 0.2 }} />
+          <Tab id="nav-tab-3" aria-controls="nav-tabpanel-3" label="Reset" color='primary' sx={{ minHeight: 40, minWidth: 0, px: 0.25, fontSize: '0.72rem', letterSpacing: 0.2 }} />
         </Tabs>
       </AppBar>
       <CameraEffectsTab value={selectedTab} broker={messageBroker} index={tabIdx++} storage={storage} />
@@ -591,6 +662,7 @@ function Popup({ storage, messageBroker }: PopupProps): JSX.Element {
       <OtherTab value={selectedTab} broker={messageBroker} index={tabIdx++} storage={storage} />
       <ResetTab value={selectedTab} index={tabIdx++} />
     </Container>
+    </AccessibilityContext.Provider>
   )
 }
 export default Popup

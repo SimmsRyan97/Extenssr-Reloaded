@@ -1,3 +1,12 @@
+# Version 3.12.3
+
+- Align Focus Area cut-outs with the compass and round panel, and shrink them when Hide Compass is enabled.
+- Avoid attributing GeoGuessr console warnings to the extension while debugging is off.
+- Replace the old flag-only accessibility setting with a popup mode offering larger text and controls, stronger contrast and clearer keyboard focus.
+- Fix grayscale, inverted colours, sepia and mirror when Snow or other shader effects are active.
+- Reduce idle Street View frame copying and avoid continuously rendering static effects.
+- Add opt-in console, setting-change, browser and device diagnostics to bug reports.
+
 # Version 3.12.2
 
 - Fix Focus Area and Blink mode activation after navigating into a game without refreshing.

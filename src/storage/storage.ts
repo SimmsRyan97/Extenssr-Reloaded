@@ -1,5 +1,6 @@
 import { AbyssMessage } from 'logging/logging'
 import { CoopModesById } from 'coop/coop'
+import { DiagnosticEntry } from 'debugging/diagnostics'
 
 /**
  * Data that needs to persist tends to be split in two categories:
@@ -51,6 +52,7 @@ export class SettingsKeys {
     logs: AbyssMessage[] = []
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     events: any[] = []
+    diagnostics: DiagnosticEntry[] = []
     debuggable = false
 
     // BR settings

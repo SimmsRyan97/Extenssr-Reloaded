@@ -30,7 +30,7 @@ Original extension created by **[Andrei Onea](https://gitlab.com/nonreviad)**. E
     - Decrease each round (step + minimum)
     - Random time per round (max up to 8s)
     - Optional delay before the panorama is revealed (the game timer continues)
-  - Focus area
+  - Focus area, with HUD cut-outs that adjust when the compass is hidden
   - Hide compass
 - Special effects
   - Snow on Street View
@@ -44,6 +44,7 @@ Original extension created by **[Andrei Onea](https://gitlab.com/nonreviad)**. E
 - Co-op functionality
 
 Slider values can also be typed directly and applied by clicking away or pressing Enter.
+Accessibility mode makes the extension popup easier to read and operate with larger text and controls, stronger contrast and clearer keyboard focus. It does not change GeoGuessr's game interface.
 
 # Reporting bugs
 
@@ -53,7 +54,9 @@ The project is always developing new ideas, so bugs are expected. If you encount
   - enable debugging (from the debugging panel of the extension pop-up menu)
   - reproduce the issue
   - download full bug report (same debugging panel)
-  - there is no process to anonymise the contents or strip unnecessary personal data; the data is only used for the purpose of fixing bugs, ands is not shared with other parties. If that still makes you uncomfortable, you can skip this step.
+  - while enabled, debugging records recent console messages, errors, and effect-toggle changes locally. The downloaded report includes browser, device and graphics details and current effect settings.
+  - while debugging is enabled, captured GeoGuessr or Google Maps console warnings may also appear in the browser's extension error list. They are not necessarily caused by Extenssr.
+  - console messages and existing logs can contain personal data, URLs and game details. Inspect the file before sharing it; nothing is sent automatically. Browser-internal messages, other extensions and messages from before debugging was enabled are not captured.
 - send the bug report (if you're ok with the caveats) alongside a description of the issue to either [My Discord](https://discord.gg/7sE9C7vcJW) or to my [Github](https://github.com/SimmsRyan97/Extenssr-Reloaded/issues).
 
 ## Building

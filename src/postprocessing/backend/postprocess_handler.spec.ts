@@ -94,4 +94,14 @@ describe('AI postprocessing', () => {
         await Promise.resolve()
         expect(aiOverlay.enabled).toBe(false)
     })
+
+    it('schedules a new render when the AI model finishes loading', async () => {
+        let finishLoading: () => void
+        loadModel.mockReturnValue(new Promise<void>(resolve => { finishLoading = resolve }))
+        await listeners.get('updateMaterial')({ rawString: 'ai', type: 1, uniforms: [] })
+        jest.mocked(handler.dirtifier.dirtify).mockClear()
+        finishLoading()
+        await Promise.resolve()
+        expect(handler.dirtifier.dirtify).toHaveBeenCalledTimes(1)
+    })
 })

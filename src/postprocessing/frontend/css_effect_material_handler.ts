@@ -49,7 +49,8 @@ export default class CSSEffectMaterialHandler {
         const rule = filters.length > 0 ? ('filter: ' + filters.join(' ') + ';') : ''
         const mirror = this.mirror ? 'transform: scaleX(-1);' : ''
         const effect = `
-            canvas.widget-scene-canvas {
+            canvas.widget-scene-canvas,
+            canvas[data-engine="extenssr-overlay"] {
                 ${rule}
                 ${mirror}
             }
